@@ -3,45 +3,33 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
-
   "hosting": {
-
     "public": ".",
-
     "headers": [
-
       {
-
         "source": "**/*.js",
-
         "headers": [
-
           {
-
             "key": "Access-Control-Allow-Origin",
-
             "value": "*"
-
           },
-
           {
-
             "key": "Access-Control-Allow-Methods",
-
-            "value": "GET"
-
+            "value": "GET, OPTIONS"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60"
           }
-
         ]
-
       }
-
     ],
-
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "tests/**",
+      "README.md"
     ]
   }
 }

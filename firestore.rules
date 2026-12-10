@@ -1,210 +1,222 @@
 rules_version = '2';
 
-service cloud.firestore {
+// ===============================================================
+// Assumed Data Model (ANH-Dashboard — Backward-Compatible + Multi-Project Sync)
+// ===============================================================
+//
+// Collection: users/{userId}
+//   - uid: string (required, immutable, == userId)
+//   - email: string (required, <= 200 chars)
+//   - user_id: number (optional, 7-digit numeric ID)
+//   - full_name: string (optional, <= 120 chars)
+//   - dob: string (optional, <= 20 chars)
+//   - profile_photo: string (optional, <= 2048 chars)
+//   - whatsapp: string (optional, <= 25 chars)
+//   - created_at: string (optional, immutable if set, <= 50 chars)
+//   - updated_at: string (optional, <= 50 chars)
+//   - auth_providers: list (optional, <= 10 items)
+//   - linked_accounts: map (optional, <= 10 keys: dpgnotes, ai_url_analyzer, etc.)
+//   - security: map (optional, <= 10 keys: anh_2fa_as_verifier, last_2fa_verified_at, privacy_consent)
+//   - usage_profile: map (optional, <= 12 keys: tier, retention_days, total_visits_30d, active_days_14d, last_visit_at, last_purge_at)
+//
+// Collection: visit_logs/{logId}
+//   Supports both nested (global.js) and legacy flat (global2.js) shapes + adaptive retention metadata:
+//   - uid: string (required, immutable, == request.auth.uid)
+//   - timestamp: string (required, <= 50 chars)
+//   - email: string (optional, <= 200 chars)
+//   - project: string (optional, <= 120 chars)
+//   - site_key: string (optional, <= 300 chars)
+//   - dpg_uid: string (optional, <= 128 chars)
+//   - session_id: string (optional, <= 128 chars)
+//   - current, previous, next, diagnostics, retention: map (optional)
+//   - Legacy flat fields: log_id, url, title, description, previous_page_url, previous_log_id,
+//     next_page_url, next_log_id, device, user_agent, viewport, online, language, console_errors
+//
+// Collection: feedbacks/{feedbackId}
+//   - feedback_id: string (required, <= 64 chars)
+//   - uid: string (required, immutable, == request.auth.uid)
+//   - email: string (optional, <= 200 chars)
+//   - log_id: string (optional, <= 128 chars)
+//   - related_log_ids: list (optional, <= 50 items)
+//   - visit_count: number (optional, >= 1)
+//   - site_key: string (optional, <= 300 chars)
+//   - project: string (optional, <= 120 chars)
+//   - url: string (required, <= 2048 chars)
+//   - title: string (required, <= 500 chars)
+//   - description: string (optional, <= 2000 chars)
+//   - feedback: string (required, 1..5000 chars)
+//   - rating: number (optional, 1..5)
+//   - category: string (optional, <= 60 chars)
+//   - timestamp: string (required, <= 50 chars)
+//
+// Collection: admin_logs/{docId}
+//   - Admin read/write only
+// ===============================================================
 
+service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* =====================================================
-       USERS COLLECTION
-    ===================================================== */
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource != null && resource.data.uid == request.auth.uid;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == "its.akshatnetworkhub23@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email'])
+        && data.keys().hasOnly([
+          'uid', 'user_id', 'full_name', 'email', 'dob', 'profile_photo',
+          'whatsapp', 'created_at', 'updated_at', 'auth_providers',
+          'linked_accounts', 'security', 'usage_profile'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('user_id' in data) || data.user_id is number)
+        && isOptionalString(data, 'full_name', 120)
+        && isOptionalString(data, 'dob', 20)
+        && isOptionalString(data, 'profile_photo', 2048)
+        && isOptionalString(data, 'whatsapp', 25)
+        && isOptionalString(data, 'created_at', 50)
+        && isOptionalString(data, 'updated_at', 50)
+        && (!('auth_providers' in data) || (data.auth_providers is list && data.auth_providers.size() <= 10))
+        && (!('linked_accounts' in data) || (data.linked_accounts is map && data.linked_accounts.keys().size() <= 10))
+        && (!('security' in data) || (data.security is map && data.security.keys().size() <= 10))
+        && (!('usage_profile' in data) || (data.usage_profile is map && data.usage_profile.keys().size() <= 12));
+    }
+
+    function isValidVisitLog(data) {
+      return data.keys().hasAll(['uid', 'timestamp'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'timestamp', 'current', 'previous', 'next',
+          'diagnostics', 'project', 'site_key', 'retention', 'dpg_uid', 'session_id',
+          'log_id', 'url', 'title', 'description', 'previous_page_url',
+          'previous_log_id', 'next_page_url', 'next_log_id', 'device',
+          'user_agent', 'viewport', 'online', 'language', 'console_errors'
+        ])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 50
+        && isOptionalNullableString(data, 'email', 200)
+        && isOptionalNullableString(data, 'project', 120)
+        && isOptionalNullableString(data, 'site_key', 300)
+        && isOptionalNullableString(data, 'dpg_uid', 128)
+        && isOptionalNullableString(data, 'session_id', 128)
+        && isOptionalNullableString(data, 'log_id', 128)
+        && isOptionalNullableString(data, 'url', 2048)
+        && isOptionalNullableString(data, 'title', 500)
+        && isOptionalNullableString(data, 'description', 2000)
+        && isOptionalNullableString(data, 'previous_page_url', 2048)
+        && isOptionalNullableString(data, 'previous_log_id', 128)
+        && isOptionalNullableString(data, 'next_page_url', 2048)
+        && isOptionalNullableString(data, 'next_log_id', 128)
+        && isOptionalNullableString(data, 'device', 40)
+        && isOptionalNullableString(data, 'user_agent', 1000)
+        && isOptionalNullableString(data, 'viewport', 40)
+        && isOptionalNullableString(data, 'language', 40)
+        && (!('online' in data) || data.online is bool)
+        && (!('console_errors' in data) || (data.console_errors is list && data.console_errors.size() <= 50))
+        && (!('current' in data) || (data.current is map && data.current.keys().size() <= 10))
+        && (!('previous' in data) || (data.previous is map && data.previous.keys().size() <= 10))
+        && (!('next' in data) || (data.next is map && data.next.keys().size() <= 10))
+        && (!('diagnostics' in data) || (data.diagnostics is map && data.diagnostics.keys().size() <= 15))
+        && (!('retention' in data) || (data.retention is map && data.retention.keys().size() <= 8));
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['feedback_id', 'uid', 'url', 'title', 'feedback', 'timestamp'])
+        && data.keys().hasOnly([
+          'feedback_id', 'uid', 'email', 'log_id', 'related_log_ids',
+          'visit_count', 'site_key', 'project', 'url', 'title',
+          'description', 'feedback', 'rating', 'category', 'timestamp'
+        ])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.feedback_id is string && data.feedback_id.size() >= 3 && data.feedback_id.size() <= 64
+        && data.url is string && data.url.size() <= 2048
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 500
+        && data.feedback is string && data.feedback.size() >= 1 && data.feedback.size() <= 5000
+        && data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 50
+        && isOptionalNullableString(data, 'email', 200)
+        && isOptionalNullableString(data, 'log_id', 128)
+        && isOptionalNullableString(data, 'site_key', 300)
+        && isOptionalNullableString(data, 'project', 120)
+        && isOptionalNullableString(data, 'description', 2000)
+        && isOptionalNullableString(data, 'category', 60)
+        && (!('visit_count' in data) || (data.visit_count is number && data.visit_count >= 1))
+        && (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5))
+        && (!('related_log_ids' in data) || (data.related_log_ids is list && data.related_log_ids.size() <= 50));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
 
     match /users/{userId} {
-
-      /* ===============================================
-         USER CAN READ OWN PROFILE
-      =============================================== */
-
-      allow read:
-      if request.auth != null
-      &&
-      request.auth.uid == userId;
-
-      /* ===============================================
-         USER CAN CREATE OWN PROFILE
-      =============================================== */
-
-      allow create:
-      if request.auth != null
-      &&
-      request.auth.uid == userId;
-
-      /* ===============================================
-         USER CAN UPDATE OWN PROFILE
-      =============================================== */
-
-      allow update:
-      if request.auth != null
-      &&
-      request.auth.uid == userId;
-
-      /* ===============================================
-         DELETE BLOCKED
-      =============================================== */
-
-      allow delete:
-      if false;
-
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && uidNotModified()
+        && (!('created_at' in resource.data) || request.resource.data.created_at == resource.data.created_at)
+        && isValidUser(request.resource.data, userId);
+      allow delete: if false;
     }
-
-    /* =====================================================
-       VISIT LOGS
-    ===================================================== */
 
     match /visit_logs/{logId} {
-
-      /* ===============================================
-         USER CAN CREATE OWN VISIT LOG
-      =============================================== */
-
-      allow create:
-      if request.auth != null;
-
-      /* ===============================================
-         USER CAN READ OWN LOGS
-      =============================================== */
-
-      allow read:
-      if request.auth != null
-      &&
-      resource.data.uid == request.auth.uid;
-
-      /* ===============================================
-         USER CAN UPDATE OWN LOGS
-      =============================================== */
-
-      allow update:
-      if request.auth != null
-      &&
-      resource.data.uid == request.auth.uid;
-
-      /* ===============================================
-         DELETE BLOCKED
-      =============================================== */
-
-      allow delete:
-      if false;
-
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidVisitLog(request.resource.data);
+      allow update: if isDocOwner()
+        && uidNotModified()
+        && isValidVisitLog(request.resource.data);
+      // Allow owner (for adaptive 90d/180d client/global auto-purge & privacy clear) or admin
+      allow delete: if isDocOwner() || isAdmin();
     }
-
-    /* =====================================================
-       FEEDBACKS
-    ===================================================== */
 
     match /feedbacks/{feedbackId} {
-
-      /* ===============================================
-         CREATE FEEDBACK
-      =============================================== */
-
-      allow create:
-      if request.auth != null;
-
-      /* ===============================================
-         READ OWN FEEDBACK
-      =============================================== */
-
-      allow read:
-      if request.auth != null
-      &&
-      resource.data.uid == request.auth.uid;
-
-      /* ===============================================
-         UPDATE OWN FEEDBACK
-      =============================================== */
-
-      allow update:
-      if request.auth != null
-      &&
-      resource.data.uid == request.auth.uid;
-
-      /* ===============================================
-         DELETE BLOCKED
-      =============================================== */
-
-      allow delete:
-      if false;
-
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
+      allow update: if isDocOwner()
+        && uidNotModified()
+        && isValidFeedback(request.resource.data);
+      allow delete: if isAdmin();
     }
-
-    /* =====================================================
-       ADMIN LOGS
-    ===================================================== */
 
     match /admin_logs/{document=**} {
-
-      allow read, write:
-
-      if request.auth != null
-      &&
-
-      request.auth.token.email
-      ==
-      "its.akshatnetworkhub23@gmail.com";
-
+      allow read, write: if isAdmin();
     }
 
-    /* =====================================================
-       ADMIN ACCESS TO USERS
-    ===================================================== */
-
-    match /users/{document=**} {
-
-      allow read:
-
-      if request.auth != null
-      &&
-
-      request.auth.token.email
-      ==
-      "its.akshatnetworkhub23@gmail.com";
-
-    }
-
-    /* =====================================================
-       ADMIN ACCESS TO VISIT LOGS
-    ===================================================== */
-
-    match /visit_logs/{document=**} {
-
-      allow read:
-
-      if request.auth != null
-      &&
-
-      request.auth.token.email
-      ==
-      "its.akshatnetworkhub23@gmail.com";
-
-    }
-
-    /* =====================================================
-       ADMIN ACCESS TO FEEDBACKS
-    ===================================================== */
-
-    match /feedbacks/{document=**} {
-
-      allow read:
-
-      if request.auth != null
-      &&
-
-      request.auth.token.email
-      ==
-      "its.akshatnetworkhub23@gmail.com";
-
-    }
-
-    /* =====================================================
-       DEFAULT DENY
-    ===================================================== */
-
+    // Default deny
     match /{document=**} {
-
-      allow read, write:
-      if false;
-
+      allow read, write: if false;
     }
-
   }
-
 }

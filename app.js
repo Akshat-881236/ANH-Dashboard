@@ -1,0 +1,1468 @@
+import { auth, provider, db } from "./firebase-init.js";
+import {
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  addDoc,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  writeBatch
+} from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+import {
+  escapeHtml,
+  sanitizeUrl,
+  normalizeVisitLog,
+  classifyUsagePattern,
+  isLogExpired,
+  buildUniqueFeedbackPool
+} from "./retention-engine.js";
+
+const ADMIN_EMAIL = "its.akshatnetworkhub23@gmail.com";
+const DPG_WEB_BASE = (window.DPG_WEB_BASE || "https://dpgnotes.web.app").replace(/\/+$/, "");
+const DPG_API_BASE = (window.DPG_API_BASE || "https://dpgnotes.onrender.com").replace(/\/+$/, "");
+const FALLBACK_AVATAR =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#1e293b"/><circle cx="60" cy="46" r="22" fill="#60a5fa"/><path d="M24 104c6-20 22-30 36-30s30 10 36 30" fill="#3b82f6"/></svg>'
+  );
+
+const urlParams = new URLSearchParams(window.location.search);
+const PAGE_MODE = (urlParams.get("mode") || "").trim();
+const INJECTOR_REDIRECT = urlParams.get("redirect") || "";
+const TFA_PARAMS = {
+  challengeId: (urlParams.get("challengeId") || "").trim(),
+  challengeSecret: (urlParams.get("challengeSecret") || "").trim(),
+  email: (urlParams.get("email") || "").trim().toLowerCase(),
+  dpgUid: (urlParams.get("dpgUid") || "").trim(),
+  appName: (urlParams.get("app") || "DPGNotes").trim(),
+  origin: (urlParams.get("origin") || "").trim()
+};
+
+const state = {
+  user: null,
+  profile: null,
+  logs: [],
+  filteredLogs: [],
+  feedbackPool: [],
+  feedbacks: [],
+  classification: null,
+  dpgMod: null,
+  pendingDpgAuth: null,
+  pendingDpgLink: loadPendingDpgLink(),
+  pendingDpg2fa: null,
+  activeDiagnosticLog: null,
+  inboxPollTimer: null
+};
+
+// =========================================================
+// UI HELPERS & STATE SWITCHING
+// =========================================================
+
+const views = {
+  boot: document.getElementById("bootLoader"),
+  auth: document.getElementById("authSection"),
+  tfa: document.getElementById("twoFactorVerifySection"),
+  profile: document.getElementById("profileSection"),
+  app: document.getElementById("appShell")
+};
+
+function showView(name) {
+  Object.entries(views).forEach(([key, el]) => {
+    if (!el) return;
+    el.classList.toggle("hidden", key !== name);
+  });
+}
+
+function showBanner(el, msg, type = "info") {
+  if (!el) return;
+  if (!msg) {
+    el.classList.add("hidden");
+    el.textContent = "";
+    return;
+  }
+  el.className = `status-banner ${type}`;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
+
+function showToast(msg, type = "info") {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.remove();
+  }, 4200);
+}
+
+function loadPendingDpgLink() {
+  try {
+    const raw = sessionStorage.getItem("anh_pending_dpg_link");
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function savePendingDpgLink(data) {
+  state.pendingDpgLink = data;
+  try {
+    if (data) sessionStorage.setItem("anh_pending_dpg_link", JSON.stringify(data));
+    else sessionStorage.removeItem("anh_pending_dpg_link");
+  } catch (_) {}
+}
+
+function getSafeInjectorRedirect(raw) {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const h = u.hostname.toLowerCase();
+    const allowed =
+      h === "localhost" ||
+      h === "127.0.0.1" ||
+      h.endsWith(".web.app") ||
+      h.endsWith(".firebaseapp.com") ||
+      h.endsWith(".github.io") ||
+      h.endsWith(".vercel.app");
+    return allowed ? u.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getSafeSsoOrigin(origin) {
+  try {
+    const u = new URL(origin);
+    const h = u.hostname.toLowerCase();
+    if (
+      h === "dpgnotes.web.app" ||
+      h === "dpgnotes.firebaseapp.com" ||
+      h === "ai-advance-url-analyzer.vercel.app" ||
+      h.endsWith(".vercel.app") ||
+      h === "localhost" ||
+      h === "127.0.0.1"
+    ) {
+      return u.origin;
+    }
+  } catch (_) {}
+  return null;
+}
+
+// =========================================================
+// REUSE DPGNOTES AUTH MODULE WITHOUT REWRITING ITS FUNCTIONS
+// =========================================================
+
+async function loadDpgAuthModule() {
+  if (state.dpgMod) return state.dpgMod;
+  window.__DPG_AUTH_LIBRARY_ONLY__ = true;
+  window.__ANH_DASHBOARD_URL__ = window.location.origin;
+  const moduleUrl = window.DPG_AUTH_SCRIPT_URL || `${DPG_WEB_BASE}/auth-component.js`;
+  state.dpgMod = await import(moduleUrl);
+  return state.dpgMod;
+}
+
+// =========================================================
+// NAVIGATION & DRAWER
+// =========================================================
+
+const sidebar = document.getElementById("sidebarNav");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
+
+function closeMobileSidebar() {
+  sidebar?.classList.remove("open");
+  sidebarBackdrop?.classList.remove("open");
+  sidebarToggleBtn?.setAttribute("aria-expanded", "false");
+}
+
+sidebarToggleBtn?.addEventListener("click", () => {
+  const isOpen = sidebar?.classList.toggle("open");
+  sidebarBackdrop?.classList.toggle("open", isOpen);
+  sidebarToggleBtn.setAttribute("aria-expanded", String(Boolean(isOpen)));
+});
+
+sidebarBackdrop?.addEventListener("click", closeMobileSidebar);
+
+function switchTab(tabId) {
+  document.querySelectorAll(".tab-section").forEach((sec) => {
+    sec.classList.toggle("active", sec.id === tabId);
+  });
+  document.querySelectorAll(".sidebar-nav-btn[data-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tabId);
+  });
+  closeMobileSidebar();
+}
+
+document.querySelectorAll(".sidebar-nav-btn[data-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+document.getElementById("adminBtn")?.addEventListener("click", () => {
+  window.location.href = "./admin.html";
+});
+
+// =========================================================
+// AUTHENTICATION FLOWS (Google, DPGNotes SSO, DPGNotes Creds)
+// =========================================================
+
+const authErrorBanner = document.getElementById("authErrorBanner");
+const authNoticeBanner = document.getElementById("authNoticeBanner");
+
+if (PAGE_MODE === "2fa-verify" && TFA_PARAMS.challengeId) {
+  showBanner(
+    authNoticeBanner,
+    `Sign in to your ANH Dashboard account to verify the 2FA request from ${TFA_PARAMS.appName} (${TFA_PARAMS.email || "account"}).`,
+    "info"
+  );
+} else if (PAGE_MODE === "link-dpgnotes") {
+  showBanner(authNoticeBanner, "Sign in to link your DPGNotes Contributor Account with ANH Dashboard.", "info");
+}
+
+document.getElementById("googleLoginBtn")?.addEventListener("click", async () => {
+  showBanner(authErrorBanner, "");
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    showBanner(authErrorBanner, err.message || "Google sign-in failed.", "error");
+  }
+});
+
+function openDpgNotesSsoPopup() {
+  const ssoUrl = `${DPG_WEB_BASE}/auth-layer.html?sso_app=anh-dashboard&sso_origin=${encodeURIComponent(window.location.origin)}`;
+  const popup = window.open(ssoUrl, "dpgnotes_anh_sso", "width=540,height=700,menubar=no,toolbar=no");
+  if (!popup) {
+    showToast("Popup blocked. Please allow popups for DPGNotes SSO.", "error");
+  }
+}
+
+document.getElementById("dpgSsoLoginBtn")?.addEventListener("click", openDpgNotesSsoPopup);
+document.getElementById("linkDpgSsoBtn")?.addEventListener("click", openDpgNotesSsoPopup);
+
+window.addEventListener("message", async (event) => {
+  if (!getSafeSsoOrigin(event.origin)) return;
+  if (!event.data || event.data.type !== "DPGNOTES_SSO_TOKEN" || !event.data.uid) return;
+
+  const dpgPayload = {
+    linked: true,
+    dpg_uid: String(event.data.uid),
+    email: String(event.data.email || "").toLowerCase(),
+    name: String(event.data.name || ""),
+    student_id: String(event.data.studentId || ""),
+    user_type: String(event.data.userType || "Student"),
+    dpg_coins: Number(event.data.dpgCoins || 0),
+    two_factor_enabled: event.data.twoFactorEnabled !== false,
+    profile_photo: String(event.data.profilePic || ""),
+    linked_at: new Date().toISOString(),
+    last_synced_at: new Date().toISOString()
+  };
+
+  if (state.user) {
+    await persistDpgLinkToCurrentUser(dpgPayload);
+    showToast("DPGNotes account linked & synced!", "success");
+  } else {
+    savePendingDpgLink(dpgPayload);
+    const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
+    const fbEmail = document.getElementById("dpgFallbackEmail");
+    if (fbBox && fbEmail) {
+      fbEmail.textContent = dpgPayload.email || dpgPayload.name;
+      fbBox.classList.remove("hidden");
+    }
+    showBanner(
+      authNoticeBanner,
+      `DPGNotes account (${dpgPayload.email}) verified! Click "Complete ANH Link with Google" below to open your ANH Dashboard.`,
+      "info"
+    );
+  }
+});
+
+// DPGNotes Credentials Sign-In (reuses DPGNotes's own auth-component.js module)
+document.getElementById("dpgCredsForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showBanner(authErrorBanner, "");
+  const identifier = document.getElementById("dpgCredIdentifier").value.trim();
+  const password = document.getElementById("dpgCredPassword").value;
+  const submitBtn = document.getElementById("dpgCredSubmitBtn");
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Connecting to DPGNotes...";
+
+  try {
+    const dpgMod = await loadDpgAuthModule();
+    const res = await dpgMod.signInWithDpgCredentials(identifier, password, { appName: "ANH Dashboard" });
+    state.pendingDpgAuth = { ...res, password };
+
+    if (res.requires2fa) {
+      document.getElementById("dpgCredsForm").classList.add("hidden");
+      document.getElementById("dpgCreds2faForm").classList.remove("hidden");
+      document.getElementById("anhDpg2faTarget").textContent = res.email;
+      return;
+    }
+
+    await finalizeDpgCredentialSignIn(res, password);
+  } catch (err) {
+    const msg = state.dpgMod?.getFriendlyAuthError ? state.dpgMod.getFriendlyAuthError(err) : (err.message || "Sign-in failed.");
+    showBanner(authErrorBanner, msg, "error");
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Sign In with DPGNotes Credentials";
+  }
+});
+
+document.getElementById("dpgCreds2faForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.pendingDpgAuth) return;
+  showBanner(authErrorBanner, "");
+  const code = document.getElementById("dpgCredOtpInput").value.trim();
+  const btn = document.getElementById("dpgCredOtpVerifyBtn");
+  btn.disabled = true;
+  try {
+    const dpgMod = await loadDpgAuthModule();
+    await dpgMod.verifyDpg2FACode(state.pendingDpgAuth.email, code);
+    const pending = state.pendingDpgAuth;
+    state.pendingDpgAuth = null;
+    document.getElementById("dpgCreds2faForm").classList.add("hidden");
+    document.getElementById("dpgCredsForm").classList.remove("hidden");
+    await finalizeDpgCredentialSignIn(pending, pending.password);
+  } catch (err) {
+    showBanner(authErrorBanner, err.message || "Invalid verification code.", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("dpgCredOtpResendBtn")?.addEventListener("click", async () => {
+  if (!state.pendingDpgAuth) return;
+  try {
+    const dpgMod = await loadDpgAuthModule();
+    await dpgMod.sendDpg2FAOtp(state.pendingDpgAuth.email);
+    showToast(`New code sent to ${state.pendingDpgAuth.email}`, "success");
+  } catch (err) {
+    showBanner(authErrorBanner, err.message || "Failed to resend OTP.", "error");
+  }
+});
+
+document.getElementById("dpgCred2faBackBtn")?.addEventListener("click", () => {
+  state.pendingDpgAuth = null;
+  document.getElementById("dpgCreds2faForm").classList.add("hidden");
+  document.getElementById("dpgCredsForm").classList.remove("hidden");
+});
+
+async function finalizeDpgCredentialSignIn(dpgResult, password) {
+  const dpgUser = dpgResult.user;
+  const dpgProfile = dpgResult.profile || {};
+  const email = (dpgResult.email || dpgUser.email || "").toLowerCase();
+
+  const dpgLinkPayload = {
+    linked: true,
+    dpg_uid: dpgUser.uid,
+    email,
+    name: dpgProfile.name || dpgUser.displayName || email.split("@")[0],
+    student_id: dpgProfile.studentIdOrEmployeeId || dpgProfile.studentId || "",
+    user_type: dpgProfile.userType || "Student",
+    dpg_coins: Number(dpgProfile.dpgCoins || 0),
+    two_factor_enabled: dpgProfile.twoFactorEnabled !== false,
+    profile_photo: dpgProfile.profilePic || dpgUser.photoURL || "",
+    linked_at: new Date().toISOString(),
+    last_synced_at: new Date().toISOString()
+  };
+
+  savePendingDpgLink(dpgLinkPayload);
+
+  // Establish ANH Firebase Auth session for Firestore access
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    return;
+  } catch (signInErr) {
+    if (signInErr.code === "auth/user-not-found" || signInErr.code === "auth/invalid-credential") {
+      try {
+        await createUserWithEmailAndPassword(auth, email, password);
+        return;
+      } catch (createErr) {
+        if (createErr.code !== "auth/email-already-in-use" && createErr.code !== "auth/operation-not-allowed") {
+          showBanner(authErrorBanner, createErr.message, "error");
+          return;
+        }
+      }
+    }
+  }
+
+  // Fallback when ANH account uses Google Sign-In or Email/Password is disabled in ANH Console
+  const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
+  const fbEmail = document.getElementById("dpgFallbackEmail");
+  if (fbBox && fbEmail) {
+    fbEmail.textContent = email;
+    fbBox.classList.remove("hidden");
+  }
+}
+
+document.getElementById("dpgFallbackGoogleBtn")?.addEventListener("click", async () => {
+  showBanner(authErrorBanner, "");
+  try {
+    if (state.pendingDpgLink?.email) {
+      provider.setCustomParameters({ prompt: "select_account", login_hint: state.pendingDpgLink.email });
+    }
+    await signInWithPopup(auth, provider);
+  } catch (err) {
+    showBanner(authErrorBanner, err.message || "Google sign-in failed.", "error");
+  }
+});
+
+// =========================================================
+// AUTH STATE HANDLER & BACKWARD-COMPATIBLE PROFILE SYNC
+// =========================================================
+
+onAuthStateChanged(auth, async (user) => {
+  state.user = user;
+  if (!user) {
+    stopInboxPolling();
+    showView("auth");
+    return;
+  }
+
+  // Admin button visibility
+  const adminBtn = document.getElementById("adminBtn");
+  if (adminBtn) {
+    adminBtn.classList.toggle("hidden", (user.email || "").toLowerCase() !== ADMIN_EMAIL);
+  }
+
+  try {
+    const userRef = doc(db, "users", user.uid);
+    const snap = await getDoc(userRef);
+
+    if (!snap.exists()) {
+      // Auto-create minimal profile if coming directly from linked DPGNotes with full name?
+      // Show Profile Onboarding pre-filled with Google / DPGNotes data so user_id, dob, whatsapp are valid.
+      prefillOnboardingForm(user, state.pendingDpgLink);
+      showView("profile");
+      return;
+    }
+
+    let profileData = snap.data();
+
+    // Ensure backward-compatible upgrade of existing users without overwriting existing fields
+    const patch = {};
+    if (!Array.isArray(profileData.auth_providers)) {
+      patch.auth_providers = ["google"];
+    }
+    if (!profileData.security) {
+      patch.security = { anh_2fa_as_verifier: true, privacy_consent: true };
+    }
+    if (!profileData.linked_accounts) {
+      patch.linked_accounts = {};
+    }
+    if (Object.keys(patch).length > 0) {
+      patch.updated_at = new Date().toISOString();
+      await setDoc(userRef, patch, { merge: true });
+      profileData = { ...profileData, ...patch };
+    }
+
+    state.profile = profileData;
+
+    if (state.pendingDpgLink) {
+      await persistDpgLinkToCurrentUser(state.pendingDpgLink);
+      savePendingDpgLink(null);
+    }
+
+    // Handle Injector Redirect Mode (?mode=injector&redirect=...)
+    if (PAGE_MODE === "injector") {
+      const safeTarget = getSafeInjectorRedirect(INJECTOR_REDIRECT);
+      if (safeTarget) {
+        window.location.replace(safeTarget);
+        return;
+      }
+    }
+
+    // Handle 2FA Verification Site Mode (?mode=2fa-verify)
+    if (PAGE_MODE === "2fa-verify" && TFA_PARAMS.challengeId) {
+      render2faVerificationView();
+      showView("tfa");
+      return;
+    }
+
+    renderShellHeaderAndProfile();
+    showView("app");
+
+    if (PAGE_MODE === "link-dpgnotes") {
+      switchTab("profileTab");
+    }
+
+    await loadDashboardData();
+    startInboxPolling();
+  } catch (err) {
+    console.error("Auth state initialization error:", err);
+    showToast("Failed to load profile data: " + (err.message || err), "error");
+  }
+});
+
+function prefillOnboardingForm(user, dpgLink) {
+  document.getElementById("fullName").value = user.displayName || dpgLink?.name || "";
+  document.getElementById("email").value = user.email || dpgLink?.email || "";
+  const defaultPhoto = user.photoURL || dpgLink?.profile_photo || "https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png";
+  document.getElementById("profileURL").value = defaultPhoto;
+  const preview = document.getElementById("profilePreview");
+  preview.src = defaultPhoto;
+  preview.onerror = () => { preview.src = FALLBACK_AVATAR; };
+}
+
+document.getElementById("profileURL")?.addEventListener("input", (e) => {
+  const preview = document.getElementById("profilePreview");
+  const safe = sanitizeUrl(e.target.value);
+  preview.src = safe !== "#" ? safe : FALLBACK_AVATAR;
+});
+
+document.getElementById("onboardingForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const user = auth.currentUser;
+  if (!user) return;
+
+  const fullName = document.getElementById("fullName").value.trim();
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  const dob = document.getElementById("dob").value;
+  const whatsapp = document.getElementById("whatsapp").value.trim();
+  const profileURL = document.getElementById("profileURL").value.trim();
+  const statusEl = document.getElementById("profileStatus");
+
+  if (!fullName || !email || !dob || !whatsapp || !profileURL) {
+    showBanner(statusEl, "All fields are required.", "error");
+    return;
+  }
+  if (/^(\d)\1+$/.test(whatsapp) || whatsapp.replace(/\D/g, "").length < 10 || whatsapp.replace(/\D/g, "").length > 13) {
+    showBanner(statusEl, "Enter a valid 10-13 digit WhatsApp number.", "error");
+    return;
+  }
+  if (sanitizeUrl(profileURL) === "#") {
+    showBanner(statusEl, "Enter a valid https:// or http:// profile photo URL.", "error");
+    return;
+  }
+
+  const btn = document.getElementById("saveProfileBtn");
+  btn.disabled = true;
+  try {
+    const generatedUserId = Math.floor(1000000 + Math.random() * 9000000);
+    const providers = ["google"];
+    const linkedAccounts = {};
+    if (state.pendingDpgLink) {
+      providers.push("dpgnotes");
+      linkedAccounts.dpgnotes = state.pendingDpgLink;
+    }
+
+    const newUserDoc = {
+      user_id: generatedUserId,
+      uid: user.uid,
+      full_name: fullName,
+      email,
+      dob,
+      profile_photo: profileURL,
+      whatsapp,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      auth_providers: providers,
+      linked_accounts: linkedAccounts,
+      security: {
+        anh_2fa_as_verifier: true,
+        privacy_consent: true
+      },
+      usage_profile: {
+        tier: "irregular",
+        retention_days: 180,
+        total_visits_30d: 0,
+        active_days_14d: 0,
+        last_visit_at: new Date().toISOString()
+      }
+    };
+
+    await setDoc(doc(db, "users", user.uid), newUserDoc);
+    state.profile = newUserDoc;
+    savePendingDpgLink(null);
+    showBanner(statusEl, "Profile saved successfully!", "success");
+
+    if (PAGE_MODE === "injector") {
+      const safeTarget = getSafeInjectorRedirect(INJECTOR_REDIRECT);
+      if (safeTarget) {
+        window.location.replace(safeTarget);
+        return;
+      }
+    }
+    window.location.reload();
+  } catch (err) {
+    showBanner(statusEl, err.message || "Failed to save profile.", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// =========================================================
+// LINK / SYNC DPGNOTES ACCOUNT
+// =========================================================
+
+async function persistDpgLinkToCurrentUser(dpgPayload) {
+  if (!state.user) return;
+  const userRef = doc(db, "users", state.user.uid);
+  const existingProviders = Array.isArray(state.profile?.auth_providers) ? state.profile.auth_providers : ["google"];
+  const nextProviders = Array.from(new Set([...existingProviders, "dpgnotes"]));
+  const nextLinked = {
+    ...(state.profile?.linked_accounts || {}),
+    dpgnotes: dpgPayload
+  };
+  const nextSecurity = {
+    anh_2fa_as_verifier: true,
+    privacy_consent: true,
+    ...(state.profile?.security || {})
+  };
+
+  await setDoc(
+    userRef,
+    {
+      auth_providers: nextProviders,
+      linked_accounts: nextLinked,
+      security: nextSecurity,
+      updated_at: new Date().toISOString()
+    },
+    { merge: true }
+  );
+
+  state.profile = {
+    ...(state.profile || {}),
+    auth_providers: nextProviders,
+    linked_accounts: nextLinked,
+    security: nextSecurity
+  };
+
+  // Best-effort sync back into DPGNotes user doc if DPGNotes auth is active
+  try {
+    const dpgMod = await loadDpgAuthModule();
+    if (dpgMod?.dpgAuth?.currentUser && dpgMod.dpgAuth.currentUser.uid === dpgPayload.dpg_uid) {
+      const { doc: dpgDoc, setDoc: dpgSetDoc } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js");
+      await dpgSetDoc(
+        dpgDoc(dpgMod.dpgDb, "users", dpgPayload.dpg_uid),
+        {
+          linkedAnhUid: state.user.uid,
+          linkedAnhEmail: state.user.email || state.profile?.email || "",
+          anh2faEnabled: nextSecurity.anh_2fa_as_verifier !== false
+        },
+        { merge: true }
+      );
+    }
+  } catch (_) {}
+
+  renderShellHeaderAndProfile();
+}
+
+document.getElementById("unlinkDpgBtn")?.addEventListener("click", async () => {
+  if (!state.user || !state.profile) return;
+  const nextLinked = { ...(state.profile.linked_accounts || {}) };
+  delete nextLinked.dpgnotes;
+  const nextProviders = (state.profile.auth_providers || ["google"]).filter((p) => p !== "dpgnotes");
+  await updateDoc(doc(db, "users", state.user.uid), {
+    linked_accounts: nextLinked,
+    auth_providers: nextProviders,
+    updated_at: new Date().toISOString()
+  });
+  state.profile.linked_accounts = nextLinked;
+  state.profile.auth_providers = nextProviders;
+  renderShellHeaderAndProfile();
+  showToast("DPGNotes account unlinked.", "info");
+});
+
+// =========================================================
+// RENDER HEADER, PROFILE & LINKED STATUS
+// =========================================================
+
+function renderShellHeaderAndProfile() {
+  const user = state.user;
+  const data = state.profile || {};
+  const photo = sanitizeUrl(data.profile_photo || user.photoURL || "");
+  const imgEl = document.getElementById("userPhoto");
+  imgEl.src = photo !== "#" ? photo : FALLBACK_AVATAR;
+  imgEl.onerror = () => { imgEl.src = FALLBACK_AVATAR; };
+
+  document.getElementById("userName").textContent = data.full_name || user.displayName || "ANH Member";
+  document.getElementById("userEmail").textContent = data.email || user.email || "";
+  document.getElementById("userID").textContent = `User ID: ${data.user_id || "-"}`;
+
+  const dpgLink = data.linked_accounts?.dpgnotes;
+  const isLinked = Boolean(dpgLink && dpgLink.linked);
+  const anh2fa = data.security?.anh_2fa_as_verifier !== false;
+
+  document.getElementById("headerDpgBadge")?.classList.toggle("hidden", !isLinked);
+  document.getElementById("header2faBadge")?.classList.toggle("hidden", !(isLinked && anh2fa));
+
+  const syncStat = document.getElementById("statSyncStatus");
+  const syncHint = document.getElementById("statSyncHint");
+  if (syncStat && syncHint) {
+    syncStat.textContent = isLinked ? "DPGNotes Synced" : "Google Only";
+    syncHint.textContent = isLinked
+      ? `${dpgLink.email || dpgLink.name} (${Number(dpgLink.dpg_coins || 0).toLocaleString()} Coins)`
+      : "Link DPGNotes in Profile";
+  }
+
+  // Profile tab details
+  const profileDetails = document.getElementById("profileDetails");
+  if (profileDetails) {
+    profileDetails.innerHTML = `
+      <p><strong>Full Name:</strong> ${escapeHtml(data.full_name || "-")}</p>
+      <p><strong>Email:</strong> ${escapeHtml(data.email || user.email || "-")}</p>
+      <p><strong>ANH User ID:</strong> ${escapeHtml(String(data.user_id || "-"))}</p>
+      <p><strong>Date of Birth:</strong> ${escapeHtml(data.dob || "-")}</p>
+      <p><strong>WhatsApp:</strong> ${escapeHtml(data.whatsapp || "-")}</p>
+      <p><strong>Providers:</strong> ${escapeHtml((data.auth_providers || ["google"]).join(", "))}</p>
+    `;
+  }
+
+  document.getElementById("editFullName").value = data.full_name || "";
+  document.getElementById("editDob").value = data.dob || "";
+  document.getElementById("editWhatsapp").value = data.whatsapp || "";
+  document.getElementById("editPhotoUrl").value = data.profile_photo || "";
+
+  // Linked account details
+  const badge = document.getElementById("dpgLinkBadge");
+  const detailsBox = document.getElementById("linkedAccountDetails");
+  const unlinkBtn = document.getElementById("unlinkDpgBtn");
+  if (isLinked) {
+    badge.className = "badge badge-success";
+    badge.textContent = "Linked & Synced";
+    detailsBox.innerHTML = `
+      <p><strong>DPGNotes Name:</strong> ${escapeHtml(dpgLink.name || "-")}</p>
+      <p><strong>DPGNotes Email:</strong> ${escapeHtml(dpgLink.email || "-")}</p>
+      <p><strong>Student / Employee ID:</strong> ${escapeHtml(dpgLink.student_id || "Not set")}</p>
+      <p><strong>Role:</strong> ${escapeHtml(dpgLink.user_type || "Student")}</p>
+      <p><strong>DPGCoins Balance:</strong> ${Number(dpgLink.dpg_coins || 0).toLocaleString()}</p>
+      <p><strong>DPGNotes 2FA Enabled:</strong> ${dpgLink.two_factor_enabled !== false ? "Yes" : "No"}</p>
+    `;
+    unlinkBtn?.classList.remove("hidden");
+  } else {
+    badge.className = "badge badge-warning";
+    badge.textContent = "Not Linked";
+    detailsBox.innerHTML = `<p class="card-subtitle">No DPGNotes account linked yet. Click below to link and enable cross-app 2FA verification.</p>`;
+    unlinkBtn?.classList.add("hidden");
+  }
+
+  const tfaToggle = document.getElementById("toggleAnhAs2fa");
+  if (tfaToggle) {
+    tfaToggle.checked = anh2fa;
+  }
+}
+
+document.getElementById("editProfileForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const fullName = document.getElementById("editFullName").value.trim();
+  const dob = document.getElementById("editDob").value;
+  const whatsapp = document.getElementById("editWhatsapp").value.trim();
+  const photo = document.getElementById("editPhotoUrl").value.trim();
+  const statusEl = document.getElementById("editProfileStatus");
+
+  if (!fullName) {
+    showBanner(statusEl, "Full name cannot be empty.", "error");
+    return;
+  }
+  if (photo && sanitizeUrl(photo) === "#") {
+    showBanner(statusEl, "Profile photo URL must start with https:// or http://.", "error");
+    return;
+  }
+
+  const updatePayload = {
+    full_name: fullName,
+    updated_at: new Date().toISOString()
+  };
+  if (dob) updatePayload.dob = dob;
+  if (whatsapp) updatePayload.whatsapp = whatsapp;
+  if (photo) updatePayload.profile_photo = photo;
+
+  try {
+    await updateDoc(doc(db, "users", state.user.uid), updatePayload);
+    state.profile = { ...state.profile, ...updatePayload };
+    renderShellHeaderAndProfile();
+    showBanner(statusEl, "Profile updated.", "success");
+    showToast("Profile updated successfully!", "success");
+  } catch (err) {
+    showBanner(statusEl, err.message || "Update failed.", "error");
+  }
+});
+
+// =========================================================
+// 2FA VERIFICATION SITE LOGIC (Standalone & Inbox)
+// =========================================================
+
+function canCurrentUserResolveChallenge(challengeEmail, challengeDpgUid) {
+  const userEmail = (state.user?.email || state.profile?.email || "").toLowerCase();
+  const linkedEmail = (state.profile?.linked_accounts?.dpgnotes?.email || "").toLowerCase();
+  const linkedUid = state.profile?.linked_accounts?.dpgnotes?.dpg_uid || "";
+  const allowAnh2fa = state.profile?.security?.anh_2fa_as_verifier !== false;
+  if (!allowAnh2fa) return { ok: false, reason: "ANH Dashboard 2FA verification is disabled in your Security settings." };
+
+  const emailMatch = challengeEmail && (userEmail === challengeEmail || linkedEmail === challengeEmail);
+  const uidMatch = challengeDpgUid && linkedUid === challengeDpgUid;
+  if (!emailMatch && !uidMatch) {
+    return {
+      ok: false,
+      reason: `Signed-in account (${userEmail}) does not match the 2FA request (${challengeEmail}). Link your DPGNotes account or sign in with the matching email.`
+    };
+  }
+  return { ok: true, linkedVerified: Boolean(uidMatch || linkedEmail === challengeEmail) };
+}
+
+async function resolveChallengeOnServer({ challengeId, challengeSecret, decision, email, dpgUid }) {
+  const check = canCurrentUserResolveChallenge(email, dpgUid);
+  if (!check.ok) {
+    throw new Error(check.reason);
+  }
+  const res = await fetch(`${DPG_API_BASE}/api/auth/2fa/resolve-challenge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      challengeId,
+      challengeSecret,
+      decision,
+      anhUid: state.user.uid,
+      anhEmail: state.user.email || state.profile?.email || "",
+      linkedVerified: check.linkedVerified
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || "Could not resolve 2FA challenge.");
+  }
+
+  // Record 2FA verification timestamp on ANH user profile
+  if (decision === "approved") {
+    await updateDoc(doc(db, "users", state.user.uid), {
+      "security.last_2fa_verified_at": new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    }).catch(() => {});
+  }
+  return data;
+}
+
+function render2faVerificationView() {
+  document.getElementById("tfaReqApp").textContent = TFA_PARAMS.appName || "DPGNotes";
+  document.getElementById("tfaReqEmail").textContent = TFA_PARAMS.email || "-";
+  document.getElementById("tfaReqChallengeId").textContent = TFA_PARAMS.challengeId || "-";
+}
+
+async function handleStandalone2faDecision(decision) {
+  const statusEl = document.getElementById("tfaVerifyStatus");
+  const approveBtn = document.getElementById("tfaApproveBtn");
+  const denyBtn = document.getElementById("tfaDenyBtn");
+  approveBtn.disabled = true;
+  denyBtn.disabled = true;
+  try {
+    await resolveChallengeOnServer({
+      challengeId: TFA_PARAMS.challengeId,
+      challengeSecret: TFA_PARAMS.challengeSecret,
+      decision,
+      email: TFA_PARAMS.email,
+      dpgUid: TFA_PARAMS.dpgUid
+    });
+    if (window.opener && !window.opener.closed) {
+      const targetOrigin = getSafeSsoOrigin(TFA_PARAMS.origin) || "*";
+      window.opener.postMessage(
+        {
+          type: "ANH_2FA_DECISION",
+          decision,
+          challengeId: TFA_PARAMS.challengeId,
+          challengeSecret: TFA_PARAMS.challengeSecret
+        },
+        targetOrigin
+      );
+    }
+    showBanner(
+      statusEl,
+      decision === "approved"
+        ? "Sign-in approved! You can close this window now."
+        : "Sign-in request denied.",
+      decision === "approved" ? "success" : "error"
+    );
+    if (window.opener && !window.opener.closed) {
+      setTimeout(() => window.close(), 1100);
+    }
+  } catch (err) {
+    showBanner(statusEl, err.message || "2FA verification failed.", "error");
+  } finally {
+    approveBtn.disabled = false;
+    denyBtn.disabled = false;
+  }
+}
+
+document.getElementById("tfaApproveBtn")?.addEventListener("click", () => handleStandalone2faDecision("approved"));
+document.getElementById("tfaDenyBtn")?.addEventListener("click", () => handleStandalone2faDecision("denied"));
+document.getElementById("tfaOpenDashboardBtn")?.addEventListener("click", () => {
+  window.location.href = "./index.html";
+});
+
+document.getElementById("toggleAnhAs2fa")?.addEventListener("change", async (e) => {
+  if (!state.user) return;
+  const enabled = e.target.checked;
+  await updateDoc(doc(db, "users", state.user.uid), {
+    "security.anh_2fa_as_verifier": enabled,
+    updated_at: new Date().toISOString()
+  });
+  state.profile.security = { ...(state.profile.security || {}), anh_2fa_as_verifier: enabled };
+  renderShellHeaderAndProfile();
+  showToast(enabled ? "ANH Dashboard 2FA verifier enabled." : "ANH Dashboard 2FA verifier disabled.", "info");
+});
+
+async function refreshPending2faInbox() {
+  const container = document.getElementById("pending2faInbox");
+  if (!container || !state.user) return;
+  const linkedEmail = state.profile?.linked_accounts?.dpgnotes?.email || state.user.email || "";
+  if (!linkedEmail) return;
+
+  try {
+    const headers = {};
+    try {
+      const dpgMod = await loadDpgAuthModule();
+      if (dpgMod?.dpgAuth?.currentUser) {
+        headers.Authorization = `Bearer ${await dpgMod.dpgAuth.currentUser.getIdToken()}`;
+      }
+    } catch (_) {}
+
+    const res = await fetch(`${DPG_API_BASE}/api/auth/2fa/pending?email=${encodeURIComponent(linkedEmail)}`, { headers });
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data.challenges) ? data.challenges : [];
+    if (list.length === 0) {
+      container.innerHTML = `<p class="card-subtitle">No pending 2FA sign-in requests.</p>`;
+      return;
+    }
+
+    container.innerHTML = "";
+    for (const ch of list) {
+      const box = document.createElement("div");
+      box.className = "diag-box";
+      box.style.marginBottom = "10px";
+      box.innerHTML = `
+        <p><strong>App:</strong> ${escapeHtml(ch.appName || "DPGNotes")}</p>
+        <p><strong>Email:</strong> ${escapeHtml(ch.email)}</p>
+        <p><strong>Device:</strong> ${escapeHtml(ch.deviceInfo || "Web Browser")}</p>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button type="button" class="btn btn-success btn-sm" data-action="approve">Approve</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="deny">Deny</button>
+        </div>
+      `;
+      box.querySelector('[data-action="approve"]').addEventListener("click", async () => {
+        try {
+          await resolveChallengeOnServer({
+            challengeId: ch.challengeId,
+            challengeSecret: ch.challengeSecret,
+            decision: "approved",
+            email: ch.email,
+            dpgUid: state.profile?.linked_accounts?.dpgnotes?.dpg_uid || ""
+          });
+          showToast(`Approved ${ch.appName} sign-in!`, "success");
+          refreshPending2faInbox();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+      box.querySelector('[data-action="deny"]').addEventListener("click", async () => {
+        try {
+          await resolveChallengeOnServer({
+            challengeId: ch.challengeId,
+            challengeSecret: ch.challengeSecret,
+            decision: "denied",
+            email: ch.email,
+            dpgUid: state.profile?.linked_accounts?.dpgnotes?.dpg_uid || ""
+          });
+          showToast(`Denied ${ch.appName} sign-in.`, "info");
+          refreshPending2faInbox();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+      container.appendChild(box);
+    }
+  } catch (_) {}
+}
+
+document.getElementById("refresh2faInboxBtn")?.addEventListener("click", refreshPending2faInbox);
+
+function startInboxPolling() {
+  stopInboxPolling();
+  refreshPending2faInbox();
+  state.inboxPollTimer = setInterval(refreshPending2faInbox, 15000);
+}
+
+function stopInboxPolling() {
+  if (state.inboxPollTimer) {
+    clearInterval(state.inboxPollTimer);
+    state.inboxPollTimer = null;
+  }
+}
+
+// =========================================================
+// SINGLE-FETCH DATA PIPELINE, ADAPTIVE PURGE & FEEDBACK POOL
+// =========================================================
+
+async function runAdaptiveLogPurge(logs, classification) {
+  if (!state.user || !logs.length) return { purgedCount: 0, remaining: logs };
+  const nowMs = Date.now();
+  const expired = logs.filter((log) => isLogExpired(log, classification, nowMs));
+  const remaining = logs.filter((log) => !isLogExpired(log, classification, nowMs));
+
+  if (expired.length > 0) {
+    for (let i = 0; i < expired.length; i += 400) {
+      const batch = writeBatch(db);
+      expired.slice(i, i + 400).forEach((item) => {
+        batch.delete(doc(db, "visit_logs", item.id));
+      });
+      await batch.commit();
+    }
+  }
+
+  await updateDoc(doc(db, "users", state.user.uid), {
+    usage_profile: {
+      tier: classification.tier,
+      retention_days: classification.retentionDays,
+      total_visits_30d: classification.visits30d,
+      active_days_14d: classification.activeDays14d,
+      last_visit_at: remaining[0]?.timestamp || state.profile?.usage_profile?.last_visit_at || new Date().toISOString(),
+      last_purge_at: new Date().toISOString()
+    },
+    updated_at: new Date().toISOString()
+  }).catch(() => {});
+
+  return { purgedCount: expired.length, remaining };
+}
+
+async function loadDashboardData() {
+  if (!state.user) return;
+  try {
+    const [visitSnap, fbSnap] = await Promise.all([
+      getDocs(query(collection(db, "visit_logs"), where("uid", "==", state.user.uid))),
+      getDocs(query(collection(db, "feedbacks"), where("uid", "==", state.user.uid)))
+    ]);
+
+    const normalized = [];
+    visitSnap.forEach((d) => normalized.push(normalizeVisitLog(d.id, d.data())));
+    normalized.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
+
+    const classification = classifyUsagePattern(normalized);
+    const { purgedCount, remaining } = await runAdaptiveLogPurge(normalized, classification);
+
+    state.logs = remaining;
+    state.filteredLogs = remaining;
+    state.classification = classification;
+    state.feedbackPool = buildUniqueFeedbackPool(remaining);
+
+    const feedbacks = [];
+    fbSnap.forEach((d) => feedbacks.push({ id: d.id, ...d.data() }));
+    feedbacks.sort((a, b) => Date.parse(b.timestamp || 0) - Date.parse(a.timestamp || 0));
+    state.feedbacks = feedbacks;
+
+    renderMetricsAndRetention(purgedCount);
+    populateProjectFilter();
+    renderVisitHistory();
+    renderFeedbackPool();
+    renderMyFeedbacks();
+  } catch (err) {
+    console.error("Dashboard data error:", err);
+    showToast("Could not fetch visit logs or feedback.", "error");
+  }
+}
+
+function renderMetricsAndRetention(purgedCount = 0) {
+  const c = state.classification || classifyUsagePattern([]);
+  document.getElementById("statTotalVisits").textContent = String(state.logs.length);
+  document.getElementById("statUniqueSites").textContent = String(state.feedbackPool.length);
+  document.getElementById("statRetentionTier").textContent = c.label;
+  document.getElementById("statRetentionHint").textContent = `Auto-purge after ${c.retentionDays} days`;
+  document.getElementById("visitRetentionSub").textContent =
+    `${c.label} (${c.retentionDays}-day retention) • ${c.visits30d} visits in last 30d` +
+    (purgedCount > 0 ? ` • ${purgedCount} expired logs purged` : "");
+
+  const summaryBox = document.getElementById("retentionSummaryBox");
+  if (summaryBox) {
+    summaryBox.innerHTML = `
+      <p><strong>Detected Usage Case:</strong> ${escapeHtml(c.label)}</p>
+      <p><strong>Server Purge Window:</strong> ${c.retentionDays} Days</p>
+      <p><strong>30-Day Visits / Active Days:</strong> ${c.visits30d} visits across ${c.activeDays30d} days</p>
+      <p><strong>14-Day Routine Check:</strong> ${c.activeDays14d} active days (avg gap ${c.avgGapDays}d)</p>
+      <p><strong>Algorithm Reason:</strong> ${escapeHtml(c.reason)}</p>
+    `;
+  }
+}
+
+function populateProjectFilter() {
+  const filter = document.getElementById("visitProjectFilter");
+  if (!filter) return;
+  const projects = Array.from(new Set(state.logs.map((l) => l.project).filter(Boolean))).sort();
+  filter.innerHTML = `<option value="">All ANH Projects</option>`;
+  projects.forEach((p) => {
+    const opt = document.createElement("option");
+    opt.value = p;
+    opt.textContent = p;
+    filter.appendChild(opt);
+  });
+}
+
+function applyVisitFilters() {
+  const q = (document.getElementById("visitSearchInput")?.value || "").trim().toLowerCase();
+  const proj = document.getElementById("visitProjectFilter")?.value || "";
+  state.filteredLogs = state.logs.filter((log) => {
+    if (proj && log.project !== proj) return false;
+    if (!q) return true;
+    return (
+      (log.current.title || "").toLowerCase().includes(q) ||
+      (log.current.url || "").toLowerCase().includes(q) ||
+      (log.current.log_id || "").toLowerCase().includes(q) ||
+      (log.project || "").toLowerCase().includes(q)
+    );
+  });
+  renderVisitHistory();
+}
+
+document.getElementById("visitSearchInput")?.addEventListener("input", applyVisitFilters);
+document.getElementById("visitProjectFilter")?.addEventListener("change", applyVisitFilters);
+document.getElementById("refreshVisitsBtn")?.addEventListener("click", loadDashboardData);
+
+function renderVisitHistory() {
+  const tbody = document.getElementById("visitTable");
+  if (!tbody) return;
+  tbody.innerHTML = "";
+
+  if (state.filteredLogs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted);">No Visit History Found</td></tr>`;
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const log of state.filteredLogs.slice(0, 200)) {
+    const tr = document.createElement("tr");
+    const prevUrl = sanitizeUrl(log.previous.url || "");
+    const nextUrl = sanitizeUrl(log.next.url || "");
+    const curUrl = sanitizeUrl(log.current.url || "");
+    const visitedStr = log.timestampMs ? new Date(log.timestampMs).toLocaleString() : "-";
+
+    tr.innerHTML = `
+      <td data-label="Log ID"><code>${escapeHtml(log.current.log_id || "-")}</code></td>
+      <td data-label="Project / Title">
+        <span class="badge badge-blue" style="margin-bottom:4px;">${escapeHtml(log.project)}</span><br />
+        <a href="${escapeHtml(curUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.current.title)}</a>
+      </td>
+      <td data-label="Device">${escapeHtml(log.diagnostics.device || "-")}</td>
+      <td data-label="Previous">${prevUrl !== "#" ? `<a href="${escapeHtml(prevUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.previous.title || "Previous")}</a>` : "-"}</td>
+      <td data-label="Next">${nextUrl !== "#" ? `<a href="${escapeHtml(nextUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.next.title || "Next")}</a>` : "-"}</td>
+      <td data-label="Visited">${escapeHtml(visitedStr)}</td>
+      <td data-label="Diagnostic"><button type="button" class="btn btn-secondary btn-sm diag-open-btn">Diagnostic</button></td>
+    `;
+    tr.querySelector(".diag-open-btn").addEventListener("click", () => openDiagnosticModal(log));
+    frag.appendChild(tr);
+  }
+  tbody.appendChild(frag);
+}
+
+// =========================================================
+// DEDUPLICATED SMART FEEDBACK POOL (1 ENTRY PER SITE)
+// =========================================================
+
+function renderFeedbackPool() {
+  const select = document.getElementById("visitedPagesSelect");
+  const countBadge = document.getElementById("feedbackPoolCount");
+  if (!select) return;
+
+  select.innerHTML = `<option value="">Select Visited Site</option>`;
+  if (countBadge) {
+    countBadge.textContent = `${state.feedbackPool.length} Unique Site${state.feedbackPool.length === 1 ? "" : "s"}`;
+  }
+
+  for (const entry of state.feedbackPool) {
+    const opt = document.createElement("option");
+    opt.value = entry.siteKey;
+    const visitsLabel = entry.visitCount > 1 ? ` (${entry.visitCount} visits)` : "";
+    opt.textContent = `${entry.project} — ${entry.title}${visitsLabel}`;
+    select.appendChild(opt);
+  }
+}
+
+document.getElementById("visitedPagesSelect")?.addEventListener("change", (e) => {
+  const entry = state.feedbackPool.find((item) => item.siteKey === e.target.value);
+  document.getElementById("feedbackTitle").value = entry ? entry.title : "";
+  document.getElementById("feedbackDescription").value = entry ? entry.description : "";
+});
+
+document.getElementById("feedbackForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.user) return;
+  const siteKey = document.getElementById("visitedPagesSelect").value;
+  const entry = state.feedbackPool.find((item) => item.siteKey === siteKey);
+  const message = document.getElementById("feedbackMessage").value.trim();
+  const category = document.getElementById("feedbackCategory").value;
+  const rating = Number(document.getElementById("feedbackRating").value || 5);
+  const statusEl = document.getElementById("feedbackStatus");
+
+  if (!entry) {
+    showBanner(statusEl, "Please select a visited site.", "error");
+    return;
+  }
+  if (!message) {
+    showBanner(statusEl, "Please enter your feedback.", "error");
+    return;
+  }
+
+  const btn = document.getElementById("submitFeedbackBtn");
+  btn.disabled = true;
+  try {
+    const feedbackID = "FB_" + Math.floor(100000 + Math.random() * 900000);
+    const payload = {
+      feedback_id: feedbackID,
+      uid: state.user.uid,
+      email: state.user.email || state.profile?.email || "",
+      log_id: entry.latestLogId,
+      related_log_ids: entry.relatedLogIds,
+      visit_count: entry.visitCount,
+      site_key: entry.siteKey,
+      project: entry.project,
+      url: entry.url,
+      title: entry.title,
+      description: entry.description,
+      feedback: message,
+      category,
+      rating,
+      timestamp: new Date().toISOString()
+    };
+    await addDoc(collection(db, "feedbacks"), payload);
+    state.feedbacks.unshift(payload);
+    renderMyFeedbacks();
+    document.getElementById("feedbackMessage").value = "";
+    showBanner(statusEl, "Feedback submitted successfully!", "success");
+    showToast("Feedback submitted!", "success");
+  } catch (err) {
+    showBanner(statusEl, err.message || "Failed to submit feedback.", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function renderMyFeedbacks() {
+  const list = document.getElementById("myFeedbackList");
+  if (!list) return;
+  if (state.feedbacks.length === 0) {
+    list.innerHTML = `<p class="card-subtitle">No feedback submitted yet.</p>`;
+    return;
+  }
+  list.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const fb of state.feedbacks.slice(0, 25)) {
+    const box = document.createElement("div");
+    box.className = "diag-box";
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+        <span class="badge badge-blue">${escapeHtml(fb.project || fb.category || "Site")}</span>
+        <span class="badge badge-cyan">${escapeHtml(String(fb.rating || 5))}/5 &bull; ${escapeHtml(fb.category || "General")}</span>
+      </div>
+      <p><strong>${escapeHtml(fb.title || "-")}</strong></p>
+      <p style="margin:6px 0; color:var(--text-secondary);">${escapeHtml(fb.feedback || "")}</p>
+      <small class="card-subtitle">${fb.timestamp ? escapeHtml(new Date(fb.timestamp).toLocaleString()) : ""}</small>
+    `;
+    frag.appendChild(box);
+  }
+  list.appendChild(frag);
+}
+
+// =========================================================
+// PRIVACY & MANUAL PURGE CONTROLS
+// =========================================================
+
+document.getElementById("runAdaptivePurgeBtn")?.addEventListener("click", async () => {
+  if (!state.user || !state.classification) return;
+  const statusEl = document.getElementById("privacyActionStatus");
+  try {
+    const { purgedCount } = await runAdaptiveLogPurge(state.logs, state.classification);
+    await loadDashboardData();
+    showBanner(
+      statusEl,
+      `Adaptive retention purge complete (${state.classification.retentionDays}-day window). ${purgedCount} expired log(s) removed.`,
+      "success"
+    );
+  } catch (err) {
+    showBanner(statusEl, err.message || "Purge failed.", "error");
+  }
+});
+
+document.getElementById("clearMyVisitLogsBtn")?.addEventListener("click", async () => {
+  if (!state.user || state.logs.length === 0) return;
+  const confirmed = window.confirm(`Permanently delete all ${state.logs.length} visit history logs from your account?`);
+  if (!confirmed) return;
+  const statusEl = document.getElementById("privacyActionStatus");
+  try {
+    for (let i = 0; i < state.logs.length; i += 400) {
+      const batch = writeBatch(db);
+      state.logs.slice(i, i + 400).forEach((item) => {
+        batch.delete(doc(db, "visit_logs", item.id));
+      });
+      await batch.commit();
+    }
+    await loadDashboardData();
+    showBanner(statusEl, "All visit history deleted.", "success");
+    showToast("Visit history cleared.", "info");
+  } catch (err) {
+    showBanner(statusEl, err.message || "Failed to clear visit logs.", "error");
+  }
+});
+
+// =========================================================
+// DIAGNOSTIC MODAL + LAZY-LOADED PDF / IMAGE EXPORT
+// =========================================================
+
+const diagOverlay = document.getElementById("diagnosticOverlay");
+
+function openDiagnosticModal(log) {
+  state.activeDiagnosticLog = log;
+  const body = document.getElementById("diagnosticBody");
+  const curUrl = sanitizeUrl(log.current.url || "");
+  const prevUrl = sanitizeUrl(log.previous.url || "");
+  const nextUrl = sanitizeUrl(log.next.url || "");
+
+  body.innerHTML = `
+    <div class="diag-box">
+      <h3>Current Page</h3>
+      <p><strong>Log ID:</strong> ${escapeHtml(log.current.log_id)}</p>
+      <p><strong>Project:</strong> ${escapeHtml(log.project)}</p>
+      <p><strong>Title:</strong> ${escapeHtml(log.current.title)}</p>
+      <p><strong>URL:</strong> <a href="${escapeHtml(curUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.current.url)}</a></p>
+      <p><strong>Description:</strong> ${escapeHtml(log.current.description)}</p>
+    </div>
+    <div class="diag-box">
+      <h3>Navigation Chain</h3>
+      <p><strong>Previous:</strong> ${prevUrl !== "#" ? `<a href="${escapeHtml(prevUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.previous.title || prevUrl)}</a>` : "-"}</p>
+      <p><strong>Next:</strong> ${nextUrl !== "#" ? `<a href="${escapeHtml(nextUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.next.title || nextUrl)}</a>` : "-"}</p>
+      <p><strong>Timestamp:</strong> ${escapeHtml(new Date(log.timestampMs).toLocaleString())}</p>
+    </div>
+    <div class="diag-box">
+      <h3>Device &amp; Environment</h3>
+      <p><strong>Device:</strong> ${escapeHtml(log.diagnostics.device)}</p>
+      <p><strong>Platform:</strong> ${escapeHtml(log.diagnostics.platform)}</p>
+      <p><strong>Viewport:</strong> ${escapeHtml(log.diagnostics.viewport)}</p>
+      <p><strong>Language:</strong> ${escapeHtml(log.diagnostics.language)}</p>
+      <p><strong>User Agent:</strong> ${escapeHtml(log.diagnostics.user_agent)}</p>
+    </div>
+    <div class="diag-box">
+      <h3>Network &amp; Console</h3>
+      <p><strong>Online:</strong> ${escapeHtml(String(log.diagnostics.online))}</p>
+      <p><strong>Load Time:</strong> ${log.diagnostics.load_time !== null ? `${Number(log.diagnostics.load_time).toFixed(1)} ms` : "-"}</p>
+      <p><strong>Referrer:</strong> ${escapeHtml(log.diagnostics.referrer || "-")}</p>
+      <p><strong>Console Errors:</strong></p>
+      <pre style="white-space:pre-wrap; color:#fca5a5; font-size:0.78rem; margin-top:4px;">${escapeHtml(JSON.stringify(log.diagnostics.console_errors || [], null, 2))}</pre>
+    </div>
+  `;
+  diagOverlay.classList.remove("hidden");
+}
+
+function closeDiagnosticModal() {
+  diagOverlay.classList.add("hidden");
+  state.activeDiagnosticLog = null;
+}
+
+document.getElementById("closeDiagnosticBtn")?.addEventListener("click", closeDiagnosticModal);
+document.getElementById("closeDiagnosticIcon")?.addEventListener("click", closeDiagnosticModal);
+diagOverlay?.addEventListener("click", (e) => {
+  if (e.target === diagOverlay) closeDiagnosticModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !diagOverlay.classList.contains("hidden")) {
+    closeDiagnosticModal();
+  }
+});
+
+function loadExternalScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.body.appendChild(s);
+  });
+}
+
+async function captureDiagnosticCanvas() {
+  await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  const card = document.getElementById("diagnosticCard");
+  const prevMaxH = card.style.maxHeight;
+  const prevOver = card.style.overflow;
+  card.style.maxHeight = "none";
+  card.style.overflow = "visible";
+  try {
+    return await window.html2canvas(card, {
+      scale: 2,
+      useCORS: true,
+      windowWidth: card.scrollWidth,
+      windowHeight: card.scrollHeight
+    });
+  } finally {
+    card.style.maxHeight = prevMaxH;
+    card.style.overflow = prevOver;
+  }
+}
+
+document.getElementById("saveImageBtn")?.addEventListener("click", async () => {
+  try {
+    const canvas = await captureDiagnosticCanvas();
+    const link = document.createElement("a");
+    link.download = `${state.activeDiagnosticLog?.current?.log_id || "anh"}_diagnostic.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  } catch (err) {
+    showToast("Could not export PNG: " + err.message, "error");
+  }
+});
+
+document.getElementById("downloadPDFBtn")?.addEventListener("click", async () => {
+  try {
+    await loadExternalScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    const canvas = await captureDiagnosticCanvas();
+    const imageData = canvas.toDataURL("image/png");
+    const pdf = new window.jspdf.jsPDF("p", "mm", "a4");
+    const pdfWidth = 190;
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    let heightLeft = pdfHeight;
+    let position = 10;
+    pdf.addImage(imageData, "PNG", 10, position, pdfWidth, pdfHeight);
+    heightLeft -= 277;
+    while (heightLeft > 0) {
+      position = heightLeft - pdfHeight + 10;
+      pdf.addPage();
+      pdf.addImage(imageData, "PNG", 10, position, pdfWidth, pdfHeight);
+      heightLeft -= 277;
+    }
+    pdf.save(`${state.activeDiagnosticLog?.current?.log_id || "anh"}_diagnostic.pdf`);
+  } catch (err) {
+    showToast("Could not export PDF: " + err.message, "error");
+  }
+});
+
+// =========================================================
+// LOGOUT
+// =========================================================
+
+async function handleLogout() {
+  stopInboxPolling();
+  savePendingDpgLink(null);
+  try {
+    const dpgMod = state.dpgMod;
+    if (dpgMod?.signOutDpg) {
+      await dpgMod.signOutDpg().catch(() => {});
+    }
+  } catch (_) {}
+  await signOut(auth);
+  window.location.href = "https://akshat-881236.github.io/AkshatNetworkHub/";
+}
+
+document.getElementById("logoutBtn")?.addEventListener("click", handleLogout);
+document.getElementById("onboardingLogoutBtn")?.addEventListener("click", async () => {
+  await signOut(auth);
+});

@@ -1,2767 +1,556 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akshat Network Hub Dashboard</title>
+  <meta name="description" content="Akshat Network Hub Dashboard - Unified Authentication, Multi-Project Sync, 2FA Verification, Adaptive Visit History, Diagnostics & Smart Feedback System" />
+  <meta name="keywords" content="Akshat Network Hub Dashboard, Firebase Dashboard, Visit History, Diagnostics, DPGNotes, 2FA Verification" />
+  <meta name="author" content="Akshat Prasad" />
+  <meta name="robots" content="index, follow" />
+  <meta name="google-site-verification" content="GcRmUrIPZNUQjc7onJavMmzT2IwIg-9oJ26cr4pNGBI" />
 
-<!-- =========================================
-SEO
-========================================= -->
+  <meta property="og:title" content="Akshat Network Hub Dashboard" />
+  <meta property="og:description" content="Unified authentication, multi-project sync, 2FA verification, adaptive visit intelligence, and smart feedback." />
+  <meta property="og:image" content="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png" />
+  <meta property="og:url" content="https://anh-dashboard-881238.web.app" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Akshat Network Hub Dashboard" />
+  <meta name="twitter:description" content="Akshat Network Hub Dashboard - Unified Authentication, Visit History, Diagnostics and Feedback System" />
+  <meta name="twitter:image" content="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png" />
 
-<meta charset="UTF-8">
+  <link rel="icon" href="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png" />
+  <link rel="canonical" href="https://anh-dashboard-881238.web.app" />
 
-<meta
-name="viewport"
-content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./index.css" />
 
-<title>
-Akshat Network Hub Dashboard
-</title>
-
-<meta
-name="description"
-content="Akshat Network Hub Dashboard - User Visit History, Diagnostics and Feedback System">
-
-<meta
-name="keywords"
-content="Akshat Network Hub Dashboard, Firebase Dashboard, Visit History, Diagnostics">
-
-<meta
-name="author"
-content="Akshat Prasad">
-
-<meta
-name="robots"
-content="index, follow">
-
-<meta
-property="og:title"
-content="Akshat Network Hub Dashboard">
-
-<meta
-property="og:description"
-content="Akshat Network Hub Dashboard - User Visit History, Diagnostics and Feedback System">
-
-<meta property="og:image" content="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png">
-
-<meta property="og:url" content="https://anh-dashboard-881238.web.app">
-
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Akshat Network Hub Dashboard">
-<meta name="twitter:description" content="Akshat Network Hub Dashboard - User Visit History, Diagnostics and Feedback System">
-<meta name="twitter:image" content="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png">
-<meta name="twitter:url" content="https://anh-dashboard-881238.web.app">
-
-<link rel="icon" href="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png">
-
-<link
-rel="canonical"
-href="https://anh-dashboard-881238.web.app">
-
-<!-- =========================================
-STYLE
-========================================= -->
-<link rel="stylesheet" href="https://anh-dashboard-881238.web.app/index.css">
-<script src="https://akshat-881236.github.io/TrackerJS/MITLicense-Term-of-Use--Privacy.min.js" defer></script>
-<script src="https://akshat-881236.github.io/TrackerJS/akshatnetworkhub.min.js" defer></script>
-<script src="https://akshat-881236.github.io/TrackerJS/akshat-add-nav.js" defer></script>
-<script src="https://akshat-881236.github.io/TrackerJS/redirect.js" defer></script>
-<script src="https://akshat-881236.github.io/TrackerJS/TrackID/track_id_100.111.js"></script>
-<meta name="google-site-verification" content="GcRmUrIPZNUQjc7onJavMmzT2IwIg-9oJ26cr4pNGBI" />
+  <script>
+    window.__ANH_IS_DASHBOARD__ = true;
+    window.__DPG_AUTH_LIBRARY_ONLY__ = true;
+  </script>
+  <script src="https://akshat-881236.github.io/TrackerJS/MITLicense-Term-of-Use--Privacy.min.js" defer></script>
+  <script src="https://akshat-881236.github.io/TrackerJS/akshatnetworkhub.min.js" defer></script>
+  <script src="https://akshat-881236.github.io/TrackerJS/akshat-add-nav.js" defer></script>
+  <script src="https://akshat-881236.github.io/TrackerJS/redirect.js" defer></script>
+  <script src="https://akshat-881236.github.io/TrackerJS/TrackID/track_id_100.111.js"></script>
 </head>
 <body>
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
 
-<!-- =========================================
-AUTH SECTION
-ADD THIS BELOW <body>
-========================================= -->
+  <!-- BOOT LOADER -->
+  <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="card-subtitle">Initializing Akshat Network Hub Session...</p>
+  </div>
 
-<section
-id="authSection"
-class="card"
-style="
-max-width:500px;
-margin:30px auto;">
+  <!-- AUTHENTICATION GATE -->
+  <main id="authSection" class="auth-wrapper hidden" aria-labelledby="authHeading">
+    <section class="card auth-card">
+      <div class="auth-brand">
+        <img src="https://akshat-881236.github.io/TrackerJS/Assets/AKNH/icon-192.png" alt="ANH Logo" />
+        <div>
+          <h1 id="authHeading" class="card-title">ANH Authentication</h1>
+          <p class="card-subtitle">Unified Akshat Network Hub Access</p>
+        </div>
+      </div>
 
-    <h2>
-        ANH Authentication
-    </h2>
+      <div id="authNoticeBanner" class="status-banner info hidden" role="status"></div>
 
-    <p>
-        Continue with Google
-    </p>
+      <div class="auth-methods-stack">
+        <button type="button" id="googleLoginBtn" class="btn btn-primary btn-full">
+          Continue with Google
+        </button>
+        <button type="button" id="dpgSsoLoginBtn" class="btn btn-cyan btn-full">
+          Sign In with DPGNotes (SSO)
+        </button>
+      </div>
 
-    <button
-    id="googleLoginBtn">
+      <div class="auth-divider"><span>or sign in with DPGNotes credentials</span></div>
 
-        Continue with Google
+      <!-- Step 1: DPGNotes Email / Student ID + Password -->
+      <form id="dpgCredsForm" autocomplete="on">
+        <div class="form-group">
+          <label class="form-label" for="dpgCredIdentifier">DPGNotes Email or Student / Employee ID</label>
+          <input type="text" id="dpgCredIdentifier" placeholder="you@example.com or 211029101" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="dpgCredPassword">DPGNotes Password</label>
+          <input type="password" id="dpgCredPassword" placeholder="Enter your DPGNotes password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" id="dpgCredSubmitBtn" class="btn btn-secondary btn-full">
+          Sign In with DPGNotes Credentials
+        </button>
+      </form>
 
-    </button>
+      <!-- Step 2: DPGNotes 2FA Verification (when enabled in DPGNotes Settings) -->
+      <form id="dpgCreds2faForm" class="hidden" autocomplete="one-time-code">
+        <div class="status-banner info" style="margin-bottom:14px;">
+          Two-Factor Verification required for <strong id="anhDpg2faTarget"></strong>. Enter the 6-digit Email OTP sent by DPGNotes.
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="dpgCredOtpInput">6-Digit Verification Code</label>
+          <input type="text" id="dpgCredOtpInput" maxlength="6" placeholder="123456" style="text-align:center; font-size:1.35rem; letter-spacing:6px; font-family:monospace;" required />
+        </div>
+        <div class="auth-methods-stack">
+          <button type="submit" id="dpgCredOtpVerifyBtn" class="btn btn-primary btn-full">Verify &amp; Complete Sign In</button>
+          <div style="display:flex; justify-content:space-between; gap:10px;">
+            <button type="button" id="dpgCredOtpResendBtn" class="btn btn-secondary btn-sm" style="flex:1;">Resend OTP</button>
+            <button type="button" id="dpgCred2faBackBtn" class="btn btn-secondary btn-sm" style="flex:1;">Back</button>
+          </div>
+        </div>
+      </form>
 
-</section>
+      <!-- Fallback Link Completion if email already exists via Google in ANH -->
+      <div id="dpgAnhLinkFallbackBox" class="hidden" style="margin-top:14px;">
+        <div class="status-banner info" style="margin-bottom:10px;">
+          DPGNotes account <strong id="dpgFallbackEmail"></strong> verified! Complete ANH linking with Google to open your dashboard.
+        </div>
+        <button type="button" id="dpgFallbackGoogleBtn" class="btn btn-primary btn-full">
+          Complete ANH Link with Google
+        </button>
+      </div>
 
-<!-- =========================================
-PROFILE SECTION
-ADD THIS BELOW authSection
-========================================= -->
+      <div id="authErrorBanner" class="status-banner error hidden" role="alert"></div>
+    </section>
+  </main>
 
-<section
-id="profileSection"
-class="card hidden"
-style="
-max-width:700px;
-margin:30px auto;">
+  <!-- 2FA VERIFICATION SITE CHALLENGE VIEW (?mode=2fa-verify) -->
+  <section id="twoFactorVerifySection" class="auth-wrapper hidden" aria-labelledby="tfaVerifyTitle">
+    <div class="card auth-card">
+      <div class="card-header">
+        <div>
+          <span class="badge badge-cyan">ANH 2FA Verification Site</span>
+          <h1 id="tfaVerifyTitle" class="card-title" style="margin-top:8px;">Approve Sign-In Request</h1>
+        </div>
+      </div>
+      <div class="diag-box" style="margin-bottom:16px;">
+        <p><strong>Application:</strong> <span id="tfaReqApp">-</span></p>
+        <p><strong>Account Email:</strong> <span id="tfaReqEmail">-</span></p>
+        <p><strong>Challenge ID:</strong> <code id="tfaReqChallengeId">-</code></p>
+      </div>
+      <p class="card-subtitle" style="margin-bottom:16px;">
+        Verify that you initiated this login request before approving. Approvals are bound to your verified ANH Dashboard account.
+      </p>
+      <div class="auth-methods-stack">
+        <button type="button" id="tfaApproveBtn" class="btn btn-success btn-full">Approve Sign-In</button>
+        <button type="button" id="tfaDenyBtn" class="btn btn-danger btn-full">Deny Request</button>
+        <button type="button" id="tfaOpenDashboardBtn" class="btn btn-secondary btn-full">Open Full Dashboard</button>
+      </div>
+      <div id="tfaVerifyStatus" class="status-banner hidden" role="status"></div>
+    </div>
+  </section>
 
-    <h2>
-        Complete Your Profile
-    </h2>
+  <!-- PROFILE ONBOARDING -->
+  <section id="profileSection" class="auth-wrapper hidden" aria-labelledby="onboardingHeading">
+    <div class="card" style="width:100%; max-width:640px;">
+      <div class="card-header">
+        <div>
+          <h1 id="onboardingHeading" class="card-title">Complete Your ANH Profile</h1>
+          <p class="card-subtitle">Set up your unified Akshat Network Hub identity.</p>
+        </div>
+        <button type="button" id="onboardingLogoutBtn" class="btn btn-secondary btn-sm">Sign Out</button>
+      </div>
 
-    <!-- FULL NAME -->
+      <form id="onboardingForm">
+        <div class="form-group">
+          <label class="form-label" for="fullName">Full Name*</label>
+          <input type="text" id="fullName" placeholder="Your Full Name" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address*</label>
+          <input type="email" id="email" readonly />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="dob">Date of Birth*</label>
+            <input type="date" id="dob" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="whatsapp">WhatsApp Number*</label>
+            <input type="tel" id="whatsapp" placeholder="10-13 digits (e.g. 9876543210)" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="profileURL">Profile Photo URL*</label>
+          <input type="url" id="profileURL" placeholder="https://..." required />
+        </div>
+        <img id="profilePreview" class="profile-avatar-preview" alt="Profile Photo Preview" />
 
-    <input
-    type="text"
-    id="fullName"
-    placeholder="Full Name">
+        <button type="submit" id="saveProfileBtn" class="btn btn-primary btn-full">
+          Save Profile &amp; Enter Dashboard
+        </button>
+        <div id="profileStatus" class="status-banner hidden" role="status"></div>
+      </form>
+    </div>
+  </section>
 
-    <!-- EMAIL -->
-
-    <input
-    type="email"
-    id="email"
-    placeholder="Email"
-    readonly>
-
-    <!-- DOB -->
-
-    <input
-    type="date"
-    id="dob">
-
-    <!-- PROFILE PHOTO URL -->
-
-    <input
-    type="url"
-    id="profileURL"
-    placeholder="Profile Photo URL">
-
-    <!-- IMAGE PREVIEW -->
-
-    <img
-
-    id="profilePreview"
-
-    src="https://via.placeholder.com/120"
-
-    style="
-    width:120px;
-    height:120px;
-    border-radius:50%;
-    object-fit:cover;
-    margin-top:15px;
-    border:3px solid white;">
-
-    <!-- WHATSAPP -->
-
-    <input
-    type="tel"
-    id="whatsapp"
-    placeholder="Whatsapp Number">
-
-    <!-- SAVE -->
-
-    <button
-    id="saveProfileBtn">
-
-        Save Profile
-
-    </button>
-
-    <!-- STATUS -->
-
-    <p id="profileStatus"></p>
-
-</section>
-
-<!-- =========================================
-HEADER
-========================================= -->
-
-<header>
-
-<div class="headerContainer">
-
-    <div class="userInfo">
-
-        <img
-        id="userPhoto"
-        src="https://via.placeholder.com/90">
-
-        <div class="userMeta">
-
-            <h2 id="userName">
-                Loading...
-            </h2>
-
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="appShell" class="hidden">
+    <header class="app-header">
+      <div class="header-left">
+        <button type="button" id="sidebarToggleBtn" class="menu-toggle-btn" aria-label="Toggle navigation menu" aria-expanded="false">
+          &#9776;
+        </button>
+        <div class="user-chip">
+          <img id="userPhoto" alt="User avatar" />
+          <div class="user-meta">
+            <h2 id="userName">Loading...</h2>
             <p id="userEmail"></p>
-
             <p id="userID"></p>
-
+          </div>
         </div>
+      </div>
 
-    </div>
+      <div class="header-actions">
+        <span id="headerDpgBadge" class="badge badge-blue hidden">DPGNotes Linked</span>
+        <span id="header2faBadge" class="badge badge-cyan hidden">2FA Verifier Active</span>
+        <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Logout</button>
+      </div>
+    </header>
 
-    <button
-    id="logoutBtn"
-    style="max-width:200px;">
+    <div class="app-layout">
+      <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
-        Logout
+      <nav id="sidebarNav" class="sidebar" aria-label="Dashboard navigation">
+        <button type="button" class="sidebar-nav-btn active" data-tab="dashboardTab">Dashboard</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="profileTab">Profile &amp; Sync</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="securityTab">Security &amp; 2FA</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="visitTab">Visit History</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="feedbackTab">Feedback Pool</button>
+        <button type="button" id="adminBtn" class="sidebar-nav-btn hidden">Admin Console</button>
+      </nav>
 
-    </button>
+      <main id="mainContent" class="main-content" tabindex="-1">
+        <!-- 1. DASHBOARD OVERVIEW TAB -->
+        <section id="dashboardTab" class="tab-section active">
+          <div class="hero-card">
+            <div>
+              <h1>Welcome to Akshat Network Hub</h1>
+              <p>
+                Centralized Firebase-powered ecosystem unifying cross-site authentication,
+                DPGNotes &amp; AI URL Analyzer account sync, 2FA verification, adaptive visit
+                intelligence, diagnostics, and smart deduplicated feedback.
+              </p>
+              <div class="hero-actions">
+                <a href="https://akshat-881236.github.io/AkshatNetworkHub/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Official Hub</a>
+                <a href="https://dpgnotes.web.app/" target="_blank" rel="noopener noreferrer" class="btn btn-cyan btn-sm">DPGNotes</a>
+                <a href="https://ai-advance-url-analyzer.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">AI URL Analyzer</a>
+                <a href="https://github.com/Akshat-881236" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">GitHub</a>
+              </div>
+            </div>
+            <img src="https://akshat-145609.github.io/MyPortfolioSite/Akshat.png" alt="Akshat Prasad" class="hero-avatar" loading="lazy" />
+          </div>
 
-</div>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Total Visit Logs</span>
+              <strong id="statTotalVisits" class="stat-value">0</strong>
+              <span class="stat-hint">Across ANH ecosystem</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Unique Sites Visited</span>
+              <strong id="statUniqueSites" class="stat-value">0</strong>
+              <span class="stat-hint">Deduplicated in Feedback Pool</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Usage &amp; Retention Tier</span>
+              <strong id="statRetentionTier" class="stat-value" style="font-size:1.25rem;">Irregular</strong>
+              <span id="statRetentionHint" class="stat-hint">Auto-purge after 180 days</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Multi-Project Sync</span>
+              <strong id="statSyncStatus" class="stat-value" style="font-size:1.25rem;">Not Linked</strong>
+              <span id="statSyncHint" class="stat-hint">Link DPGNotes in Profile</span>
+            </div>
+          </div>
 
-</header>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Ecosystem Projects</h2>
+            </div>
+            <div class="project-grid">
+              <a href="https://akshat-881236.github.io/AkshatNetworkHub/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>Akshat Network Hub</h3>
+                <p>Central portfolio ecosystem, analytics infrastructure, navigation intelligence, and dashboard services.</p>
+              </a>
+              <a href="https://dpgnotes.web.app/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>DPGNotes</h3>
+                <p>Modern educational platform for notes, tutorials, university exams, quizzes, and academic solutions.</p>
+              </a>
+              <a href="https://ai-advance-url-analyzer.vercel.app/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>AI URL Analyzer</h3>
+                <p>AI-powered website SEO audit, live snapshot inspection, and performance optimization suite.</p>
+              </a>
+              <a href="https://akshat-881236.github.io/Quizzone/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>Quizzone</h3>
+                <p>Educational quiz system with responsive learning and analytics support.</p>
+              </a>
+              <a href="https://akshat-881236.github.io/SearchEngine/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>ANH Search Engine</h3>
+                <p>Akshat Network Search Engine powered by Google Custom Search Engine.</p>
+              </a>
+              <a href="https://akshat-881236.github.io/DPGStudent-881238/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>DPG STM Blog</h3>
+                <p>Campus news, events, student achievements, and academic resources for DPG STM.</p>
+              </a>
+              <a href="https://akshat-881236.github.io/URL-Inspector-SEO-Analyst/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>URL Inspector &amp; SEO Analyst</h3>
+                <p>Comprehensive SEO analysis tool for website audits and optimization insights.</p>
+              </a>
+              <a href="https://akshat-881236.github.io/SitemapGeneratorXml/" target="_blank" rel="noopener noreferrer" class="project-card">
+                <h3>Sitemap Generator XML</h3>
+                <p>Create XML sitemaps for better search engine indexing and SEO performance.</p>
+              </a>
+            </div>
+          </div>
 
-<!-- =========================================
-MAIN
-========================================= -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Documentation &amp; Social</h2>
+            </div>
+            <div class="link-grid">
+              <a href="https://akshat-881236.github.io/TrackerJS/terms.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Terms &amp; Conditions</a>
+              <a href="https://akshat-881236.github.io/TrackerJS/privacy.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Privacy Policy</a>
+              <a href="https://akshat-881236.github.io/TrackerJS/usage-manual.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Usage Manual</a>
+              <a href="https://www.linkedin.com/in/akshat-prasad-anh/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">LinkedIn</a>
+            </div>
+          </div>
+        </section>
 
-<div class="mainContainer hidden">
+        <!-- 2. PROFILE & MULTI-PROJECT SYNC TAB -->
+        <section id="profileTab" class="tab-section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">ANH Profile Information</h2>
+              </div>
+              <div id="profileDetails" class="diag-box" style="margin-bottom:16px;"></div>
 
-<!-- =========================================
-SIDEBAR
-========================================= -->
-
-<div class="sidebar">
-
-    <button onclick="openTab(event,'dashboardTab')">
-        Dashboard
-    </button>
-
-    <button onclick="openTab(event,'profileTab')">
-        Profile
-    </button>
-
-    <button onclick="openTab(event,'visitTab')">
-        Visit History
-    </button>
-
-    <button onclick="openTab(event,'feedbackTab')">
-        Feedback
-    </button>
-
-    <button id="adminBtn" style="display:none;" onclick="visitAdmin()">
-        Admin
-    </button>
-
-</div>
-
-<!-- =========================================
-CONTENT
-========================================= -->
-
-<div class="content">
-
-<!-- =========================================
-DASHBOARD
-========================================= -->
-
-<!-- =====================================================
-DASHBOARD TAB
-REPLACE OLD dashboardTab SECTION
-===================================================== -->
-
-<section
-id="dashboardTab"
-class="tabSection activeTab">
-
-    <!-- ============================================= -->
-    <!-- HERO -->
-    <!-- ============================================= -->
-
-    <div class="dashboardHero">
-
-        <div class="heroLeft">
-
-            <h1>
-                Welcome to ANH Dashboard
-            </h1>
-
-            <p>
-
-                Akshat Network Hub (ANH) Dashboard is a
-                centralized Firebase-powered ecosystem
-                designed to unify authentication,
-                visit intelligence, diagnostics,
-                feedback systems, analytics,
-                and interconnected ANH projects.
-
-            </p>
-
-            <div class="heroButtons">
-
-                <a
-                href="https://akshat-881236.github.io/AkshatNetworkHub/"
-                target="_blank">
-
-                    Official Hub
-
-                </a>
-
-                <a
-                href="https://github.com/Akshat-881236"
-                target="_blank">
-
-                    GitHub
-
-                </a>
-
+              <form id="editProfileForm">
+                <div class="form-group">
+                  <label class="form-label" for="editFullName">Full Name</label>
+                  <input type="text" id="editFullName" required />
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="editDob">Date of Birth</label>
+                    <input type="date" id="editDob" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="editWhatsapp">WhatsApp</label>
+                    <input type="tel" id="editWhatsapp" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="editPhotoUrl">Profile Photo URL</label>
+                  <input type="url" id="editPhotoUrl" />
+                </div>
+                <button type="submit" id="updateProfileBtn" class="btn btn-primary btn-full">Update Profile</button>
+                <div id="editProfileStatus" class="status-banner hidden" role="status"></div>
+              </form>
             </div>
 
-        </div>
-
-        <div class="heroRight">
-
-            <img
-            src="https://akshat-145609.github.io/MyPortfolioSite/Akshat.png">
-
-        </div>
-
-    </div>
-
-    <!-- ============================================= -->
-    <!-- QUICK STATS -->
-    <!-- ============================================= -->
-
-    <div class="dashboardGrid">
-
-        <div class="dashboardCard">
-
-            <h3>
-                Firebase Dashboard
-            </h3>
-
-            <p>
-
-                Unified authentication,
-                visit history, diagnostics,
-                analytics, and SPA management.
-
-            </p>
-
-        </div>
-
-        <div class="dashboardCard">
-
-            <h3>
-                Visit Intelligence
-            </h3>
-
-            <p>
-
-                Tracks current, previous,
-                and next page navigation
-                with Log_ID infrastructure.
-
-            </p>
-
-        </div>
-
-        <div class="dashboardCard">
-
-            <h3>
-                Diagnostics System
-            </h3>
-
-            <p>
-
-                Generate advanced reports,
-                export diagnostics as PDF
-                or images, and troubleshoot
-                issues dynamically.
-
-            </p>
-
-        </div>
-
-        <div class="dashboardCard">
-
-            <h3>
-                Feedback Verification
-            </h3>
-
-            <p>
-
-                Smart feedback system linked
-                with visited pages and
-                navigation intelligence.
-
-            </p>
-
-        </div>
-
-    </div>
-
-    <!-- ============================================= -->
-    <!-- DOCUMENTATION -->
-    <!-- ============================================= -->
-
-    <div class="dashboardSection">
-
-        <h2>
-            Documentation
-        </h2>
-
-        <div class="linkGrid">
-
-            <a
-            href="https://akshat-881236.github.io/TrackerJS/terms.htm"
-            target="_blank"
-            class="quickLink">
-
-                Terms & Conditions
-
-            </a>
-
-            <a
-            href="https://akshat-881236.github.io/TrackerJS/privacy.htm"
-            target="_blank"
-            class="quickLink">
-
-                Privacy Policy
-
-            </a>
-
-            <a
-            href="https://akshat-881236.github.io/TrackerJS/usage-manual.htm"
-            target="_blank"
-            class="quickLink">
-
-                Usage Manual
-
-            </a>
-
-            <a
-            href="https://firebase.google.com/docs"
-            target="_blank"
-            class="quickLink">
-
-                Firebase Docs
-
-            </a>
-
-        </div>
-
-    </div>
-
-    <!-- ============================================= -->
-    <!-- FEATURE PROJECTS -->
-    <!-- ============================================= -->
-
-    <div class="dashboardSection">
-
-        <h2>
-            Featured Projects
-        </h2>
-
-        <div class="projectGrid">
-
-            <a
-            href="https://akshat-881236.github.io/AkshatNetworkHub/" target="_blank" class="projectCard">
-
-                <h3>
-                    Akshat Network Hub
-                </h3>
-
-                <p>
-
-                    Central portfolio ecosystem, analytics infrastructure, navigation intelligence,and dashboard services.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/AkshatNetworkHub/Akshat-881236-main/index.htm" target="_blank" class="projectCard">
-
-                <h3>
-                    ANH - Professional Networking & Announcements
-                </h3>
-
-                <p>
-
-                    Premier destination for professional announcements, LinkedIn showcases, and networking opportunities.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/Quizzone/" target="_blank" class="projectCard">
-
-                <h3>
-                    Quizzone
-                </h3>
-
-                <p>
-
-                    Educational quiz system with responsive learning and analytics support.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/SearchEngine/" target="_blank" class="projectCard">
-
-                <h3>
-                    Search Engine
-                </h3>
-
-                <p>
-
-                    Akshat Network Search Engine powered by Google Custom Search Engine.
-
-                </p>
-
-            </a>
-
-            <a
-            href="https://dpgnotes.web.app/"
-            target="_blank"
-            class="projectCard">
-
-                <h3>
-                    DPGNotes
-                </h3>
-
-                <p>
-
-                    DPGNotes is a modern educational platform for notes, tutorials, university exams, interview preparation, aptitude and placement resources.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/DPGStudent-881238/" target="_blank" class="projectCard">
-
-                <h3>
-                    DPG STM Blog
-                </h3>
-
-                <p>
-
-                    A blogging project dedicated to my college, DPG STM, featuring campus news, events, student achievements, and academic resources.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/URL-Inspector-SEO-Analyst/" target="_blank" class="projectCard">
-
-                <h3>
-                    URL Inspector & SEO Analyst
-                </h3>
-
-                <p>
-
-                    Comprehensive SEO analysis tool for in-depth website audits, performance tracking, and optimization insights.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/SitemapGeneratorXml/" target="_blank" class="projectCard">
-
-                <h3>
-                    Sitemap Generator XML
-                </h3>
-
-                <p>
-
-                    Free online tool to create XML sitemaps for better search engine indexing and SEO performance.
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/AkshatNetworkHub/ai/index.htm" target="_blank" class="projectCard">
-
-                <h3>
-                    ANH AI Assistant
-                </h3>
-
-                <p>
-
-                    Official AI Assistant of Akshat Network Hub powered by NVIDIA NIM API and Cloudflare Workers."
-
-                </p>
-
-            </a>
-
-            <a href="https://akshat-881236.github.io/AkshatNetworkHub/MediumStory/index.htm" target="_blank" class="projectCard">
-
-                <h3>
-                    ANH Medium Story
-                </h3>
-
-                <p>
-
-                    Explore curated stories, blogs and ideas in Medium Story Fest by Akshat Network Hub.
-
-                </p>
-            </a>
-        </div>
-    </div>
-    <!-- ============================================= -->
-    <!-- SOCIAL LINKS -->
-    <!-- ============================================= -->
-
-    <div class="dashboardSection">
-        <h2> Social Links </h2>
-        <div class="socialGrid">
-            <a href="https://github.com/Akshat-881236" target="_blank"> GitHub </a>
-            <a href="https://x.com/akshatpsd2005" target="_blank"> X / Twitter </a>
-            <a href="https://www.instagram.com/its_akshat_881236/" target="_blank"> Instagram </a>
-            <a href="https://www.linkedin.com/in/akshat-prasad-anh/" target="_blank"> LinkedIn </a>
-        </div>
-    </div>
-</section>
-
-<!-- =========================================
-PROFILE
-========================================= -->
-
-<section
-id="profileTab"
-class="tabSection">
-
-<div class="card">
-
-    <h2>
-        Profile Information
-    </h2>
-
-    <p id="profileDetails"></p>
-
-</div>
-
-</section>
-
-<!-- =========================================
-VISIT HISTORY
-========================================= -->
-
-<section
-id="visitTab"
-class="tabSection">
-
-<div class="card">
-
-    <h2>
-        Visit History
-    </h2>
-
-    <table>
-
-        <thead>
-
-            <tr>
-
-                <th>Log_ID</th>
-                <th>Title</th>
-                <th>Device</th>
-                <th>Previous</th>
-                <th>Next</th>
-                <th>Diagnostic</th>
-
-            </tr>
-
-        </thead>
-
-        <tbody
-        id="visitTable">
-
-        </tbody>
-
-    </table>
-
-</div>
-
-</section>
-
-<!-- =========================================
-FEEDBACK
-========================================= -->
-
-<section
-id="feedbackTab"
-class="tabSection">
-
-<div class="card">
-
-    <h2>
-        Smart Feedback System
-    </h2>
-
-    <select id="visitedPagesSelect">
-
-        <option value="">
-            Select Visited Page
-        </option>
-
-    </select>
-
-    <input
-    type="text"
-    id="feedbackTitle"
-    placeholder="Page Title"
-    readonly>
-
-    <textarea
-    id="feedbackDescription"
-    placeholder="Description"
-    readonly></textarea>
-
-    <textarea
-    id="feedbackMessage"
-    placeholder="Write Feedback"></textarea>
-
-    <button
-    id="submitFeedbackBtn">
-
-        Submit Feedback
-
-    </button>
-
-    <p id="feedbackStatus"></p>
-
-</div>
-
-</section>
-
-</div>
-
-</div>
-
-<!-- =========================================
-FIREBASE
-========================================= -->
-
-<script type="module">
-/* =========================================
-IMPORTS
-========================================= */
-
-import { initializeApp }
-
-from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
-
-import {
-
-    getAuth,
-    GoogleAuthProvider,
-    signInWithPopup,
-    onAuthStateChanged,
-    signOut
-}
-
-from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
-
-import {
-
-    getFirestore,
-    collection,
-    query,
-    where,
-    getDocs,
-    orderBy,
-    addDoc,
-    doc,
-    getDoc,
-    setDoc,
-    limit
-
-}
-
-from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
-
-/* =========================================
-CONFIG
-========================================= */
-
-const firebaseConfig = {
-
-    apiKey:
-    "AIzaSyAdlZ6GuhAcHSTZHVZJjoPx1V1zKg5tV3I",
-
-    authDomain:
-    "anh-dashboard-881238.firebaseapp.com",
-
-    projectId:
-    "anh-dashboard-881238",
-
-    storageBucket:
-    "anh-dashboard-881238.firebasestorage.app",
-
-    messagingSenderId:
-    "384383636180",
-
-    appId:
-    "1:384383636180:web:326d7dcb3d4fafd3b5e141"
-
-};
-
-/* =========================================
-INIT
-========================================= */
-
-const app =
-initializeApp(firebaseConfig);
-
-const auth =
-getAuth(app);
-
-const provider =
-new GoogleAuthProvider();
-
-const db =
-getFirestore(app);
-
-/* =========================================
-DOM
-========================================= */
-
-const authSection =
-document.getElementById(
-    "authSection"
-);
-
-const profileSection =
-document.getElementById(
-    "profileSection"
-);
-
-const dashboardSection =
-document.querySelector(
-    ".mainContainer"
-);
-
-let selectedVisitLog = null;
-
-/* =========================================
-GOOGLE LOGIN
-========================================= */
-
-document
-.getElementById(
-    "googleLoginBtn"
-)
-.addEventListener(
-    "click",
-    async()=>{
-
-        try{
-
-            await signInWithPopup(
-                auth,
-                provider
-            );
-
-        }
-        catch(error){
-
-            alert(
-                error.message
-            );
-
-        }
-
-    }
-);
-
-/* =========================================
-PROFILE IMAGE PREVIEW
-========================================= */
-
-document
-.getElementById(
-    "profileURL"
-)
-.addEventListener(
-    "input",
-    (e)=>{
-
-        document
-        .getElementById(
-            "profilePreview"
-        )
-        .src =
-        e.target.value;
-
-    }
-);
-
-/* =========================================
-AUTH STATE
-========================================= */
-
-onAuthStateChanged(auth, async(user)=>{
-
-    /* =====================================
-       USER NOT LOGGED IN
-    ===================================== */
-
-    if(!user){
-
-        authSection.classList.remove(
-            "hidden"
-        );
-
-        profileSection.classList.add(
-            "hidden"
-        );
-
-        dashboardSection.classList.add(
-            "hidden"
-        );
-
-        return;
-
-    }
-
-    /* =====================================
-       ADMIN BUTTON
-    ===================================== */
-
-    if(
-
-        user.email ===
-
-        "its.akshatnetworkhub23@gmail.com"
-
-    ){
-
-        document
-        .getElementById(
-            "adminBtn"
-        )
-        .style.display =
-        "block";
-
-    }
-
-    /* =====================================
-       CHECK USER PROFILE
-    ===================================== */
-
-    const userRef =
-    doc(db,"users",user.uid);
-
-    const userSnap =
-    await getDoc(userRef);
-
-    /* =====================================
-       NEW USER
-    ===================================== */
-
-    if(!userSnap.exists()){
-
-        authSection.classList.add(
-            "hidden"
-        );
-
-        profileSection.classList.remove(
-            "hidden"
-        );
-
-        dashboardSection.classList.add(
-            "hidden"
-        );
-
-        /* =================================
-           AUTO FILL
-        ================================= */
-
-        document
-        .getElementById(
-            "fullName"
-        )
-        .value =
-
-        user.displayName || "";
-
-        document
-        .getElementById(
-            "email"
-        )
-        .value =
-
-        user.email || "";
-
-        return;
-
-    }
-
-    /* =====================================
-       EXISTING USER
-    ===================================== */
-
-    const data =
-    userSnap.data();
-
-    authSection.classList.add(
-        "hidden"
-    );
-
-    profileSection.classList.add(
-        "hidden"
-    );
-
-    dashboardSection.classList.remove(
-        "hidden"
-    );
-
-    /* =====================================
-       HEADER
-    ===================================== */
-
-    document
-    .getElementById(
-        "userPhoto"
-    )
-    .src =
-
-    data.profile_photo ||
-
-    user.photoURL ||
-
-    "https://via.placeholder.com/90";
-
-    document
-    .getElementById(
-        "userName"
-    )
-    .innerHTML =
-
-    data.full_name ||
-
-    user.displayName ||
-
-    "Unknown User";
-
-    document
-    .getElementById(
-        "userEmail"
-    )
-    .innerHTML =
-
-    data.email ||
-
-    user.email;
-
-    document
-    .getElementById(
-        "userID"
-    )
-    .innerHTML =
-
-    "User ID : " +
-
-    (data.user_id || "-");
-
-    /* =====================================
-       PROFILE DETAILS
-    ===================================== */
-
-    document
-    .getElementById(
-        "profileDetails"
-    )
-    .innerHTML = `
-
-        <b>Full Name :</b>
-
-        ${data.full_name || "-"}
-
-        <br><br>
-
-        <b>Email :</b>
-
-        ${data.email || "-"}
-
-        <br><br>
-
-        <b>DOB :</b>
-
-        ${data.dob || "-"}
-
-        <br><br>
-
-        <b>Whatsapp :</b>
-
-        ${data.whatsapp || "-"}
-
-    `;
-
-    /* =====================================
-       LOAD FEATURES
-    ===================================== */
-
-    loadVisitHistory();
-
-    loadVisitedPages();
-
-});
-
-/* =========================================
-SAVE PROFILE
-========================================= */
-
-document
-.getElementById(
-    "saveProfileBtn"
-)
-.addEventListener(
-    "click",
-    async()=>{
-
-        const user =
-        auth.currentUser;
-
-        if(!user){
-
-            alert(
-                "Authentication Required"
-            );
-
-            return;
-
-        }
-
-        const fullName =
-
-        document
-        .getElementById(
-            "fullName"
-        )
-        .value
-        .trim();
-
-        const email =
-
-        document
-        .getElementById(
-            "email"
-        )
-        .value
-        .trim();
-
-        const dob =
-
-        document
-        .getElementById(
-            "dob"
-        )
-        .value;
-
-        const profileURL =
-
-        document
-        .getElementById(
-            "profileURL"
-        )
-        .value
-        .trim();
-
-        const whatsapp =
-
-        document
-        .getElementById(
-            "whatsapp"
-        )
-        .value
-        .trim();
-
-        const profileStatus =
-
-        document
-        .getElementById(
-            "profileStatus"
-        );
-
-        /* =================================
-           VALIDATION
-        ================================= */
-
-        if(
-
-            !fullName ||
-
-            !email ||
-
-            !dob ||
-
-            !profileURL ||
-
-            !whatsapp
-
-        ){
-
-            profileStatus.innerHTML =
-
-            "All Fields Required";
-
-            profileStatus.className =
-            "error";
-
-            return;
-
-        }
-
-        /* =================================
-           WHATSAPP VALIDATION
-        ================================= */
-
-        const repeatedDigits =
-
-        /^(\d)\1+$/;
-
-        if(
-
-            repeatedDigits.test(
-                whatsapp
-            )
-
-        ){
-
-            profileStatus.innerHTML =
-
-            "Invalid Whatsapp Number";
-
-            profileStatus.className =
-            "error";
-
-            return;
-
-        }
-
-        if(
-
-            whatsapp.length < 10 ||
-
-            whatsapp.length > 13
-
-        ){
-
-            profileStatus.innerHTML =
-
-            "Invalid Whatsapp Length";
-
-            profileStatus.className =
-            "error";
-
-            return;
-
-        }
-
-        /* =================================
-           IMAGE VALIDATION
-        ================================= */
-
-        try{
-
-            const imageCheck =
-
-            await fetch(profileURL);
-
-            if(!imageCheck.ok){
-
-                throw new Error();
-
-            }
-
-        }
-        catch{
-
-            profileStatus.innerHTML =
-
-            "Invalid Profile Image URL";
-
-            profileStatus.className =
-            "error";
-
-            return;
-
-        }
-
-        /* =================================
-           USER ID
-        ================================= */
-
-        const generatedUserID =
-
-        Math.floor(
-
-            1000000 +
-            Math.random() * 9000000
-
-        );
-
-        /* =================================
-           SAVE USER
-        ================================= */
-
-        await setDoc(
-
-            doc(
-                db,
-                "users",
-                user.uid
-            ),
-
-            {
-
-                user_id:
-                generatedUserID,
-
-                uid:
-                user.uid,
-
-                full_name:
-                fullName,
-
-                email:
-                email,
-
-                dob:
-                dob,
-
-                profile_photo:
-                profileURL,
-
-                whatsapp:
-                whatsapp,
-
-                created_at:
-                new Date()
-                .toISOString()
-
-            }
-
-        );
-
-        profileStatus.innerHTML =
-
-        "Profile Saved Successfully";
-
-        profileStatus.className =
-        "success";
-
-        setTimeout(()=>{
-
-            window.location.reload();
-
-        },1200);
-
-    }
-);
-
-/* =========================================
-OPTIONAL SIDEBAR ACTIVE BUTTON
-REPLACE openTab() WITH THIS VERSION
-========================================= */
-
-window.openTab = function(event, tabId){
-
-    /* =====================================
-       HIDE ALL TABS
-    ===================================== */
-
-    document
-    .querySelectorAll(".tabSection")
-    .forEach(section=>{
-
-        section.classList.remove(
-            "activeTab"
-        );
-
-    });
-
-    /* =====================================
-       REMOVE ACTIVE BUTTON
-    ===================================== */
-
-    document
-    .querySelectorAll(".sidebar button")
-    .forEach(button=>{
-
-        button.classList.remove(
-            "activeSidebarBtn"
-        );
-
-    });
-
-    /* =====================================
-       SHOW TARGET TAB
-    ===================================== */
-
-    const targetTab =
-    document.getElementById(tabId);
-
-    if(targetTab){
-
-        targetTab.classList.add(
-            "activeTab"
-        );
-
-    }
-
-    /* =====================================
-       ACTIVE SIDEBAR BUTTON
-    ===================================== */
-
-    const clickedButton =
-    event.target;
-
-    if(clickedButton){
-
-        clickedButton.classList.add(
-            "activeSidebarBtn"
-        );
-
-    }
-
-}
-
-/* =========================================
-VISIT HISTORY
-========================================= */
-
-async function loadVisitHistory(){
-
-    const user =
-    auth.currentUser;
-
-    if(!user) return;
-
-    const table =
-    document.getElementById(
-        "visitTable"
-    );
-
-    if(!table) return;
-
-    table.innerHTML = "";
-
-    try{
-
-        /* =====================================
-           SIMPLE QUERY
-        ===================================== */
-
-        const q = query(
-
-            collection(db,"visit_logs"),
-
-            where(
-                "uid",
-                "==",
-                user.uid
-            )
-
-        );
-
-        const snapshot =
-        await getDocs(q);
-
-        /* =====================================
-           LOCAL ARRAY
-        ===================================== */
-
-        const logs = [];
-
-        snapshot.forEach(docSnap=>{
-
-            logs.push({
-
-                id:
-                docSnap.id,
-
-                ...docSnap.data()
-
-            });
-
-        });
-
-        /* =====================================
-           LOCAL SORT
-        ===================================== */
-
-        logs.sort((a,b)=>{
-
-            return new Date(
-                b.timestamp
-            ) -
-
-            new Date(
-                a.timestamp
-            );
-
-        });
-
-        /* =====================================
-           EMPTY CHECK
-        ===================================== */
-
-        if(logs.length === 0){
-
-            table.innerHTML = `
-
-                <tr>
-
-                    <td colspan="6">
-
-                        No Visit History Found
-
-                    </td>
-
-                </tr>
-
-            `;
-
-            return;
-
-        }
-
-        /* =====================================
-           RENDER
-        ===================================== */
-
-        logs.forEach(data=>{
-
-            const current =
-            data.current || {};
-
-            const previous =
-            data.previous || {};
-
-            const next =
-            data.next || {};
-
-            table.innerHTML += `
-
-                <tr>
-
-                    <td>
-
-                        ${current.log_id || "-"}
-
-                    </td>
-
-                    <td>
-
-                        ${current.title || "-"}
-
-                    </td>
-
-                    <td>
-
-                        ${data.diagnostics?.device || "-"}
-
-                    </td>
-
-                    <td>
-
-                        <a
-                        href="${previous.url || '#'}"
-                        target="_blank">
-
-                            ${previous.title || "Previous"}
-
-                        </a>
-
-                    </td>
-
-                    <td>
-
-                        <a
-                        href="${next.url || '#'}"
-                        target="_blank">
-
-                            ${next.title || "Next"}
-
-                        </a>
-
-                    </td>
-
-                    <td>
-
-                        <button
-                        onclick="openDiagnostic('${data.id}')">
-
-                            Diagnostic
-
-                        </button>
-
-                    </td>
-
-                </tr>
-
-            `;
-
-        });
-
-        console.log(
-            "Visit History Loaded"
-        );
-
-    }
-    catch(error){
-
-        console.error(
-            "Visit History Error",
-            error
-        );
-
-    }
-
-}
-
-/* =========================================================
-REPLACE COMPLETE loadVisitedPages()
-========================================================= */
-
-async function loadVisitedPages(){
-
-    const user =
-    auth.currentUser;
-
-    if(!user) return;
-
-    const select =
-    document.getElementById(
-        "visitedPagesSelect"
-    );
-
-    if(!select) return;
-
-    select.innerHTML = `
-
-        <option value="">
-            Select Visited Page
-        </option>
-
-    `;
-
-    try{
-
-        /* =====================================
-           SIMPLE QUERY
-        ===================================== */
-
-        const q = query(
-
-            collection(db,"visit_logs"),
-
-            where(
-                "uid",
-                "==",
-                user.uid
-            )
-
-        );
-
-        const snapshot =
-        await getDocs(q);
-
-        const logs = [];
-
-        snapshot.forEach(docSnap=>{
-
-            logs.push({
-
-                id:
-                docSnap.id,
-
-                ...docSnap.data()
-
-            });
-
-        });
-
-        /* =====================================
-           LOCAL SORT
-        ===================================== */
-
-        logs.sort((a,b)=>{
-
-            return new Date(
-                b.timestamp
-            ) -
-
-            new Date(
-                a.timestamp
-            );
-
-        });
-
-        /* =====================================
-           EMPTY CHECK
-        ===================================== */
-
-        if(logs.length === 0){
-
-            console.log(
-                "No Logs Found"
-            );
-
-            return;
-
-        }
-
-        /* =====================================
-           RENDER OPTIONS
-        ===================================== */
-
-        logs.forEach(data=>{
-
-            const current =
-            data.current || {};
-
-            if(
-
-                !current.title ||
-
-                !current.log_id
-
-            ){
-
-                return;
-
-            }
-
-            const option =
-            document.createElement(
-                "option"
-            );
-
-            option.value =
-            data.id;
-
-            option.textContent =
-
-            current.title +
-
-            " | " +
-
-            current.log_id;
-
-            option.dataset.url =
-            current.url || "";
-
-            option.dataset.title =
-            current.title || "";
-
-            option.dataset.description =
-            current.description || "";
-
-            select.appendChild(
-                option
-            );
-
-        });
-
-        console.log(
-            "Feedback Pool Generated"
-        );
-
-    }
-    catch(error){
-
-        console.error(
-            "Visited Pages Error",
-            error
-        );
-
-    }
-
-}
-
-/* =========================================
-FEEDBACK AUTO FILL
-========================================= */
-
-document
-.getElementById(
-    "visitedPagesSelect"
-)
-.addEventListener(
-    "change",
-    (event)=>{
-
-        const option =
-
-        event.target.selectedOptions[0];
-
-        if(!option) return;
-
-        selectedVisitLog =
-        option.value;
-
-        document
-        .getElementById(
-            "feedbackTitle"
-        )
-        .value =
-
-        option.dataset.title || "";
-
-        document
-        .getElementById(
-            "feedbackDescription"
-        )
-        .value =
-
-        option.dataset.description || "";
-
-    }
-);
-
-/* =========================================
-SUBMIT FEEDBACK
-========================================= */
-
-document
-.getElementById(
-    "submitFeedbackBtn"
-)
-.addEventListener(
-    "click",
-    async()=>{
-
-        const user =
-        auth.currentUser;
-
-        if(!user){
-
-            alert(
-                "Login Required"
-            );
-
-            return;
-
-        }
-
-        if(!selectedVisitLog){
-
-            alert(
-                "Select Visited Page"
-            );
-
-            return;
-
-        }
-
-        const feedbackMessage =
-
-        document
-        .getElementById(
-            "feedbackMessage"
-        )
-        .value
-        .trim();
-
-        if(!feedbackMessage){
-
-            alert(
-                "Feedback Required"
-            );
-
-            return;
-
-        }
-
-        const selectedOption =
-
-        document
-        .getElementById(
-            "visitedPagesSelect"
-        )
-        .selectedOptions[0];
-
-        const feedbackID =
-
-        "FB_" +
-
-        Math.floor(
-
-            100000 +
-            Math.random() * 900000
-
-        );
-
-        await addDoc(
-
-            collection(
-                db,
-                "feedbacks"
-            ),
-
-            {
-
-                feedback_id:
-                feedbackID,
-
-                uid:
-                user.uid,
-
-                email:
-                user.email,
-
-                log_id:
-                selectedVisitLog,
-
-                url:
-                selectedOption
-                .dataset
-                .url,
-
-                title:
-                selectedOption
-                .dataset
-                .title,
-
-                description:
-                selectedOption
-                .dataset
-                .description,
-
-                feedback:
-                feedbackMessage,
-
-                timestamp:
-                new Date()
-                .toISOString()
-
-            }
-
-        );
-
-        document
-        .getElementById(
-            "feedbackStatus"
-        )
-        .innerHTML =
-
-        "Feedback Submitted Successfully";
-
-        document
-        .getElementById(
-            "feedbackStatus"
-        )
-        .className =
-        "success";
-
-        document
-        .getElementById(
-            "feedbackMessage"
-        )
-        .value = "";
-
-    }
-);
-
-/* =========================================
-DIAGNOSTIC
-========================================= */
-
-/* =========================================================
-DYNAMIC DIAGNOSTIC CARD ENGINE
-========================================================= */
-
-window.openDiagnostic = async function(logID){
-
-    try{
-
-        /* =================================================
-           REMOVE OLD CARD
-        ================================================= */
-
-        const oldModal =
-
-        document.getElementById(
-            "diagnosticOverlay"
-        );
-
-        if(oldModal){
-
-            oldModal.remove();
-
-        }
-
-        /* =================================================
-           FIRESTORE FETCH
-        ================================================= */
-
-        const diagnosticRef =
-
-        doc(
-            db,
-            "visit_logs",
-            logID
-        );
-
-        const diagnosticSnap =
-
-        await getDoc(
-            diagnosticRef
-        );
-
-        if(!diagnosticSnap.exists()){
-
-            alert(
-                "Diagnostic Not Found"
-            );
-
-            return;
-
-        }
-
-        const data =
-        diagnosticSnap.data();
-
-        const current =
-        data.current || {};
-
-        const previous =
-        data.previous || {};
-
-        const next =
-        data.next || {};
-
-        const diagnostics =
-        data.diagnostics || {};
-
-        /* =================================================
-           OVERLAY
-        ================================================= */
-
-        const overlay =
-        document.createElement("div");
-
-        overlay.id =
-        "diagnosticOverlay";
-
-        overlay.style = `
-
-            position:fixed;
-            inset:0;
-            background:rgba(0,0,0,0.75);
-            backdrop-filter:blur(4px);
-            z-index:999999;
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            padding:20px;
-
-        `;
-
-        /* =================================================
-           CARD
-        ================================================= */
-
-        const card =
-        document.createElement("div");
-
-        card.id =
-        "diagnosticCard";
-
-        card.style = `
-
-            width:100%;
-            max-width:950px;
-            max-height:92vh;
-            overflow:auto;
-            background:#111827;
-            border:1px solid #334155;
-            border-radius:20px;
-            padding:25px;
-            color:white;
-            position:relative;
-            box-shadow:
-            0 0 40px rgba(0,0,0,0.5);
-
-        `;
-
-        /* =================================================
-           CLOSE ICON
-        ================================================= */
-
-        const closeIcon =
-        document.createElement("div");
-
-        closeIcon.innerHTML = "✕";
-
-        closeIcon.style = `
-
-            position:absolute;
-            top:18px;
-            right:22px;
-            font-size:26px;
-            cursor:pointer;
-            color:#cbd5e1;
-
-        `;
-
-        closeIcon.onclick = ()=>{
-
-            overlay.remove();
-
-        };
-
-        /* =================================================
-           REPORT HTML
-        ================================================= */
-
-        card.innerHTML += `
-
-            <h1
-            style="
-            margin-bottom:25px;
-            color:#60a5fa;">
-
-                Diagnostic Report
-
-            </h1>
-
-            <div
-            style="
-            display:grid;
-            gap:18px;">
-
-                <!-- CURRENT -->
-
-                <div
-                style="
-                background:#1e293b;
-                padding:18px;
-                border-radius:12px;">
-
-                    <h2>
-                        Current Page
-                    </h2>
-
-                    <p>
-                        <b>Log ID:</b>
-
-                        ${current.log_id || "-"}
-                    </p>
-
-                    <p>
-                        <b>Title:</b>
-
-                        ${current.title || "-"}
-                    </p>
-
-                    <p>
-                        <b>URL:</b>
-
-                        <a
-                        href="${current.url || '#'}"
-                        target="_blank"
-                        style="color:#60a5fa;">
-
-                            ${current.url || "-"}
-
-                        </a>
-
-                    </p>
-
-                    <p>
-                        <b>Description:</b>
-
-                        ${current.description || "-"}
-                    </p>
-
-                </div>
-
-                <!-- PREVIOUS -->
-
-                <div
-                style="
-                background:#1e293b;
-                padding:18px;
-                border-radius:12px;">
-
-                    <h2>
-                        Previous Page
-                    </h2>
-
-                    <p>
-                        <b>Log ID:</b>
-
-                        ${previous.log_id || "-"}
-                    </p>
-
-                    <p>
-                        <b>Title:</b>
-
-                        ${previous.title || "-"}
-                    </p>
-
-                    <p>
-                        <b>URL:</b>
-
-                        <a
-                        href="${previous.url || '#'}"
-                        target="_blank"
-                        style="color:#60a5fa;">
-
-                            ${previous.url || "-"}
-
-                        </a>
-
-                    </p>
-
-                </div>
-
-                <!-- NEXT -->
-
-                <div
-                style="
-                background:#1e293b;
-                padding:18px;
-                border-radius:12px;">
-
-                    <h2>
-                        Next Page
-                    </h2>
-
-                    <p>
-                        <b>Log ID:</b>
-
-                        ${next.log_id || "-"}
-                    </p>
-
-                    <p>
-                        <b>Title:</b>
-
-                        ${next.title || "-"}
-                    </p>
-
-                    <p>
-                        <b>URL:</b>
-
-                        <a
-                        href="${next.url || '#'}"
-                        target="_blank"
-                        style="color:#60a5fa;">
-
-                            ${next.url || "-"}
-
-                        </a>
-
-                    </p>
-
-                </div>
-
-                <!-- DEVICE -->
-
-                <div
-                style="
-                background:#1e293b;
-                padding:18px;
-                border-radius:12px;">
-
-                    <h2>
-                        Device & Browser
-                    </h2>
-
-                    <p>
-                        <b>Device:</b>
-
-                        ${diagnostics.device || "-"}
-                    </p>
-
-                    <p>
-                        <b>Platform:</b>
-
-                        ${diagnostics.platform || "-"}
-                    </p>
-
-                    <p>
-                        <b>Viewport:</b>
-
-                        ${diagnostics.viewport || "-"}
-                    </p>
-
-                    <p>
-                        <b>Language:</b>
-
-                        ${diagnostics.language || "-"}
-                    </p>
-
-                    <p>
-                        <b>User Agent:</b>
-
-                        ${diagnostics.user_agent || "-"}
-                    </p>
-
-                </div>
-
-                <!-- NETWORK -->
-
-                <div
-                style="
-                background:#1e293b;
-                padding:18px;
-                border-radius:12px;">
-
-                    <h2>
-                        Network & Performance
-                    </h2>
-
-                    <p>
-                        <b>Online:</b>
-
-                        ${diagnostics.online}
-                    </p>
-
-                    <p>
-                        <b>Load Time:</b>
-
-                        ${diagnostics.load_time || "-"}
-                    </p>
-
-                    <p>
-                        <b>Referrer:</b>
-
-                        ${diagnostics.referrer || "-"}
-                    </p>
-
-                </div>
-
-                <!-- WARNINGS -->
-
-                <div
-                style="
-                background:#1e293b;
-                padding:18px;
-                border-radius:12px;">
-
-                    <h2>
-                        Console Warnings
-                    </h2>
-
-                    <pre
-                    style="
-                    white-space:pre-wrap;
-                    color:#fca5a5;">
-
-${JSON.stringify(
-diagnostics.warnings || [],
-null,
-2
-)}
-
-                    </pre>
-
-                </div>
-
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Multi-Project Account Sync</h2>
+                <span id="dpgLinkBadge" class="badge badge-warning">Not Linked</span>
+              </div>
+              <p class="card-subtitle" style="margin-bottom:14px;">
+                Link your DPGNotes Contributor Account to sync your profile, DPGCoins, AI URL Analyzer status, and enable ANH Dashboard as your 2FA Verification Site.
+              </p>
+              <div id="linkedAccountDetails" class="diag-box" style="margin-bottom:16px;">
+                <p>No DPGNotes account linked yet.</p>
+              </div>
+              <div class="auth-methods-stack">
+                <button type="button" id="linkDpgSsoBtn" class="btn btn-cyan btn-full">
+                  Link / Sync via DPGNotes SSO
+                </button>
+                <button type="button" id="unlinkDpgBtn" class="btn btn-danger btn-sm hidden">
+                  Unlink DPGNotes Account
+                </button>
+              </div>
+              <div id="linkAccountStatus" class="status-banner hidden" role="status"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. SECURITY, 2FA VERIFICATION & PRIVACY TAB -->
+        <section id="securityTab" class="tab-section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">2FA Verification Requests</h2>
+                <button type="button" id="refresh2faInboxBtn" class="btn btn-secondary btn-sm">Refresh</button>
+              </div>
+              <p class="card-subtitle" style="margin-bottom:14px;">
+                Pending sign-in requests from DPGNotes and AI URL Analyzer appear here when ANH Dashboard is used as your 2FA Verification Site.
+              </p>
+              <div id="pending2faInbox">
+                <p class="card-subtitle">No pending 2FA requests.</p>
+              </div>
+              <div style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-subtle);">
+                <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer;">
+                  <input type="checkbox" id="toggleAnhAs2fa" style="width:20px; height:20px; min-height:20px; margin-top:2px;" checked />
+                  <span>
+                    <strong>Allow ANH Dashboard as 2FA Verification Site</strong><br />
+                    <small class="card-subtitle">Authorize DPGNotes &amp; AI URL Analyzer logins from this verified dashboard.</small>
+                  </span>
+                </label>
+              </div>
             </div>
 
-            <!-- BUTTONS -->
-
-            <div
-            style="
-            display:flex;
-            gap:15px;
-            flex-wrap:wrap;
-            margin-top:30px;">
-
-                <button
-                id="downloadPDFBtn"
-                style="
-                flex:1;
-                background:#2563eb;
-                color:white;
-                border:none;
-                padding:14px;
-                border-radius:10px;
-                cursor:pointer;">
-
-                    Download PDF
-
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Data Privacy &amp; Adaptive Retention</h2>
+              </div>
+              <div id="retentionSummaryBox" class="diag-box" style="margin-bottom:16px;">
+                <p>Analyzing visit cadence...</p>
+              </div>
+              <p class="card-subtitle" style="margin-bottom:14px;">
+                Activity logs are automatically purged after <strong>180 days</strong> for irregular usage or <strong>90 days</strong> for heavy / regular routine usage.
+              </p>
+              <div class="auth-methods-stack">
+                <button type="button" id="runAdaptivePurgeBtn" class="btn btn-secondary btn-full">
+                  Run Adaptive Retention Purge Now
                 </button>
-
-                <button
-                id="saveImageBtn"
-                style="
-                flex:1;
-                background:#0f766e;
-                color:white;
-                border:none;
-                padding:14px;
-                border-radius:10px;
-                cursor:pointer;">
-
-                    Save as Image
-
+                <button type="button" id="clearMyVisitLogsBtn" class="btn btn-danger btn-full">
+                  Delete All My Visit History (Privacy Wipe)
                 </button>
+              </div>
+              <div id="privacyActionStatus" class="status-banner hidden" role="status"></div>
+            </div>
+          </div>
+        </section>
 
-                <button
-                id="closeDiagnosticBtn"
-                style="
-                flex:1;
-                background:#dc2626;
-                color:white;
-                border:none;
-                padding:14px;
-                border-radius:10px;
-                cursor:pointer;">
-
-                    Close
-
-                </button>
-
+        <!-- 4. VISIT HISTORY TAB -->
+        <section id="visitTab" class="tab-section">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Visit History &amp; Diagnostics</h2>
+                <p id="visitRetentionSub" class="card-subtitle">Loading visit intelligence...</p>
+              </div>
+              <button type="button" id="refreshVisitsBtn" class="btn btn-secondary btn-sm">Refresh Logs</button>
             </div>
 
-        `;
-
-        card.appendChild(
-            closeIcon
-        );
-
-        overlay.appendChild(
-            card
-        );
-
-        document.body.appendChild(
-            overlay
-        );
-
-        /* =================================================
-           CLOSE OUTSIDE
-        ================================================= */
-
-        overlay.addEventListener(
-            "click",
-            (event)=>{
-
-                if(
-
-                    event.target ===
-                    overlay
-
-                ){
-
-                    overlay.remove();
-
-                }
-
-            }
-        );
-
-        /* =================================================
-           CLOSE BUTTON
-        ================================================= */
-
-        document
-        .getElementById(
-            "closeDiagnosticBtn"
-        )
-        .addEventListener(
-            "click",
-            ()=>{
-
-                overlay.remove();
-
-            }
-        );
-
-/* =========================================================
-SAVE AS IMAGE
-========================================================= */
-
-document
-.getElementById(
-    "saveImageBtn"
-)
-.addEventListener(
-    "click",
-    async()=>{
-
-        /* =====================================
-           REMOVE HEIGHT LIMIT
-        ===================================== */
-
-        const originalMaxHeight =
-        card.style.maxHeight;
-
-        const originalOverflow =
-        card.style.overflow;
-
-        card.style.maxHeight =
-        "none";
-
-        card.style.overflow =
-        "visible";
-
-        /* =====================================
-           FULL CANVAS
-        ===================================== */
-
-        const canvas =
-
-        await html2canvas(card,{
-
-            scale:2,
-
-            useCORS:true,
-
-            allowTaint:true,
-
-            windowWidth:
-            card.scrollWidth,
-
-            windowHeight:
-            card.scrollHeight
-
-        });
-
-        /* =====================================
-           RESTORE
-        ===================================== */
-
-        card.style.maxHeight =
-        originalMaxHeight;
-
-        card.style.overflow =
-        originalOverflow;
-
-        /* =====================================
-           DOWNLOAD
-        ===================================== */
-
-        const link =
-        document.createElement("a");
-
-        link.download =
-
-        current.log_id +
-
-        "_diagnostic.png";
-
-        link.href =
-        canvas.toDataURL(
-            "image/png"
-        );
-
-        link.click();
-
-    });
-
-/* =========================================================
-DOWNLOAD PDF
-========================================================= */
-
-document
-.getElementById(
-    "downloadPDFBtn"
-)
-.addEventListener(
-    "click",
-    async()=>{
-
-        /* =====================================
-           REMOVE SCROLL LIMIT
-        ===================================== */
-
-        const originalMaxHeight =
-        card.style.maxHeight;
-
-        const originalOverflow =
-        card.style.overflow;
-
-        card.style.maxHeight =
-        "none";
-
-        card.style.overflow =
-        "visible";
-
-        /* =====================================
-           FULL HTML CAPTURE
-        ===================================== */
-
-        const canvas =
-
-        await html2canvas(card,{
-
-            scale:2,
-
-            useCORS:true,
-
-            allowTaint:true,
-
-            windowWidth:
-            card.scrollWidth,
-
-            windowHeight:
-            card.scrollHeight
-
-        });
-
-        /* =====================================
-           RESTORE
-        ===================================== */
-
-        card.style.maxHeight =
-        originalMaxHeight;
-
-        card.style.overflow =
-        originalOverflow;
-
-        /* =====================================
-           PDF ENGINE
-        ===================================== */
-
-        const imageData =
-
-        canvas.toDataURL(
-            "image/png"
-        );
-
-        const pdf =
-
-        new jspdf.jsPDF(
-            "p",
-            "mm",
-            "a4"
-        );
-
-        const pdfWidth =
-        190;
-
-        const pdfHeight =
-
-        canvas.height *
-        pdfWidth /
-        canvas.width;
-
-        /* =====================================
-           MULTI PAGE SUPPORT
-        ===================================== */
-
-        let heightLeft =
-        pdfHeight;
-
-        let position = 0;
-
-        pdf.addImage(
-
-            imageData,
-
-            "PNG",
-
-            10,
-
-            position,
-
-            pdfWidth,
-
-            pdfHeight
-
-        );
-
-        heightLeft -= 277;
-
-        while(heightLeft > 0){
-
-            position =
-            heightLeft - pdfHeight;
-
-            pdf.addPage();
-
-            pdf.addImage(
-
-                imageData,
-
-                "PNG",
-
-                10,
-
-                position,
-
-                pdfWidth,
-
-                pdfHeight
-
-            );
-
-            heightLeft -= 277;
-
-        }
-
-        /* =====================================
-           DOWNLOAD
-        ===================================== */
-
-        pdf.save(
-
-            current.log_id +
-
-            "_diagnostic.pdf"
-
-        );
-
-    });
-        }
-    catch(error){
-
-        console.error(
-            "Diagnostic Error",
-            error
-        );
-
-        alert(
-            "Diagnostic Load Failed"
-        );
-
-    }
-
-}
-
-/* =========================================
-ADMIN
-========================================= */
-
-window.visitAdmin =
-function(){
-
-    window.location.href =
-
-    "https://anh-dashboard-881238.web.app/admin.html";
-
-}
-
-/* =========================================
-SOFT LOGOUT
-========================================= */
-
-document
-.getElementById(
-"logoutBtn"
-)
-.addEventListener(
-"click",
-async()=>{
-
-    await signOut(auth);
-
-    window.location.href =
-    "https://akshat-881236.github.io/AkshatNetworkHub/";
-
-});
-</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<!-- jsPDF -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+            <div class="toolbar">
+              <input type="search" id="visitSearchInput" placeholder="Search by title, URL, or Log ID..." aria-label="Search visit history" />
+              <select id="visitProjectFilter" aria-label="Filter by project">
+                <option value="">All ANH Projects</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table class="responsive-table">
+                <thead>
+                  <tr>
+                    <th>Log ID</th>
+                    <th>Project / Title</th>
+                    <th>Device</th>
+                    <th>Previous</th>
+                    <th>Next</th>
+                    <th>Visited</th>
+                    <th>Diagnostic</th>
+                  </tr>
+                </thead>
+                <tbody id="visitTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. SMART FEEDBACK POOL TAB -->
+        <section id="feedbackTab" class="tab-section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Smart Feedback Pool</h2>
+                  <p class="card-subtitle">Each visited site appears once regardless of multiple visit logs.</p>
+                </div>
+                <span id="feedbackPoolCount" class="badge badge-blue">0 Sites</span>
+              </div>
+
+              <form id="feedbackForm">
+                <div class="form-group">
+                  <label class="form-label" for="visitedPagesSelect">Select Visited Site (1 Entry per Site)*</label>
+                  <select id="visitedPagesSelect" required>
+                    <option value="">Select Visited Site</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="feedbackTitle">Latest Page Title</label>
+                  <input type="text" id="feedbackTitle" placeholder="Page Title" readonly />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="feedbackDescription">Site Description</label>
+                  <textarea id="feedbackDescription" placeholder="Description" readonly style="min-height:72px;"></textarea>
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="feedbackCategory">Category</label>
+                    <select id="feedbackCategory">
+                      <option value="General">General</option>
+                      <option value="UI/UX">UI / Responsiveness</option>
+                      <option value="Feature">Feature Request</option>
+                      <option value="Performance">Performance</option>
+                      <option value="Bug">Bug Report</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="feedbackRating">Experience Rating</label>
+                    <select id="feedbackRating">
+                      <option value="5">5 - Excellent</option>
+                      <option value="4">4 - Good</option>
+                      <option value="3">3 - Satisfactory</option>
+                      <option value="2">2 - Needs Work</option>
+                      <option value="1">1 - Poor</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="feedbackMessage">Your Feedback*</label>
+                  <textarea id="feedbackMessage" placeholder="Share your detailed feedback..." required maxlength="5000"></textarea>
+                </div>
+                <button type="submit" id="submitFeedbackBtn" class="btn btn-primary btn-full">Submit Feedback</button>
+                <div id="feedbackStatus" class="status-banner hidden" role="status"></div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">My Submitted Feedback</h2>
+              </div>
+              <div id="myFeedbackList" style="display:flex; flex-direction:column; gap:12px;">
+                <p class="card-subtitle">No feedback submitted yet.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- DIAGNOSTIC MODAL -->
+  <div id="diagnosticOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="diagModalTitle">
+    <div id="diagnosticCard" class="modal-card">
+      <button type="button" id="closeDiagnosticIcon" class="modal-close-btn" aria-label="Close diagnostic modal">&times;</button>
+      <h2 id="diagModalTitle" class="card-title" style="color:#93c5fd;">Diagnostic Report</h2>
+      <div id="diagnosticBody" class="diagnostic-grid"></div>
+      <div class="hero-actions" style="margin-top:20px;">
+        <button type="button" id="downloadPDFBtn" class="btn btn-primary" style="flex:1;">Download PDF</button>
+        <button type="button" id="saveImageBtn" class="btn btn-cyan" style="flex:1;">Save as Image</button>
+        <button type="button" id="closeDiagnosticBtn" class="btn btn-danger" style="flex:1;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
