@@ -104,12 +104,12 @@ service cloud.firestore {
         && data.uid is string && data.uid == userId && data.uid == request.auth.uid
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && (!('user_id' in data) || data.user_id is number)
-        && isOptionalString(data, 'full_name', 120)
-        && isOptionalString(data, 'dob', 20)
-        && isOptionalString(data, 'profile_photo', 2048)
-        && isOptionalString(data, 'whatsapp', 25)
-        && isOptionalString(data, 'created_at', 50)
-        && isOptionalString(data, 'updated_at', 50)
+        && isOptionalNullableString(data, 'full_name', 120)
+        && isOptionalNullableString(data, 'dob', 20)
+        && isOptionalNullableString(data, 'profile_photo', 2048)
+        && isOptionalNullableString(data, 'whatsapp', 25)
+        && isOptionalNullableString(data, 'created_at', 50)
+        && isOptionalNullableString(data, 'updated_at', 50)
         && (!('auth_providers' in data) || (data.auth_providers is list && data.auth_providers.size() <= 10))
         && (!('linked_accounts' in data) || (data.linked_accounts is map && data.linked_accounts.keys().size() <= 10))
         && (!('security' in data) || (data.security is map && data.security.keys().size() <= 10))

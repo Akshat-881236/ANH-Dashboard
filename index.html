@@ -32,11 +32,6 @@
     window.__ANH_IS_DASHBOARD__ = true;
     window.__DPG_AUTH_LIBRARY_ONLY__ = true;
   </script>
-  <script src="https://akshat-881236.github.io/TrackerJS/MITLicense-Term-of-Use--Privacy.min.js" defer></script>
-  <script src="https://akshat-881236.github.io/TrackerJS/akshatnetworkhub.min.js" defer></script>
-  <script src="https://akshat-881236.github.io/TrackerJS/akshat-add-nav.js" defer></script>
-  <script src="https://akshat-881236.github.io/TrackerJS/redirect.js" defer></script>
-  <script src="https://akshat-881236.github.io/TrackerJS/TrackID/track_id_100.111.js"></script>
 </head>
 <body>
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -107,11 +102,16 @@
       <!-- Fallback Link Completion if email already exists via Google in ANH -->
       <div id="dpgAnhLinkFallbackBox" class="hidden" style="margin-top:14px;">
         <div class="status-banner info" style="margin-bottom:10px;">
-          DPGNotes account <strong id="dpgFallbackEmail"></strong> verified! Complete ANH linking with Google to open your dashboard.
+          DPGNotes account <strong id="dpgFallbackEmail"></strong> verified! Confirm your ANH Google session to open your dashboard.
         </div>
-        <button type="button" id="dpgFallbackGoogleBtn" class="btn btn-primary btn-full">
-          Complete ANH Link with Google
-        </button>
+        <div class="auth-methods-stack">
+          <button type="button" id="dpgFallbackGoogleBtn" class="btn btn-primary btn-full">
+            Complete ANH Sign-In with Google
+          </button>
+          <button type="button" id="dpgFallbackBackBtn" class="btn btn-secondary btn-sm btn-full">
+            Use Another Sign-In Method
+          </button>
+        </div>
       </div>
 
       <div id="authErrorBanner" class="status-banner error hidden" role="alert"></div>

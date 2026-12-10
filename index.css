@@ -377,6 +377,8 @@ textarea {
 .auth-card {
   width: 100%;
   max-width: 480px;
+  min-width: 0;
+  margin: 0 auto;
 }
 
 .auth-brand {

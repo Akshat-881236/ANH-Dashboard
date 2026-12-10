@@ -276,13 +276,14 @@ window.addEventListener("message", async (event) => {
     savePendingDpgLink(dpgPayload);
     const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
     const fbEmail = document.getElementById("dpgFallbackEmail");
+    document.getElementById("dpgCredsForm")?.classList.add("hidden");
     if (fbBox && fbEmail) {
       fbEmail.textContent = dpgPayload.email || dpgPayload.name;
       fbBox.classList.remove("hidden");
     }
     showBanner(
       authNoticeBanner,
-      `DPGNotes account (${dpgPayload.email}) verified! Click "Complete ANH Link with Google" below to open your ANH Dashboard.`,
+      `DPGNotes account (${dpgPayload.email}) verified! Click "Complete ANH Sign-In with Google" below to open your ANH Dashboard.`,
       "info"
     );
   }
@@ -402,11 +403,19 @@ async function finalizeDpgCredentialSignIn(dpgResult, password) {
   // Fallback when ANH account uses Google Sign-In or Email/Password is disabled in ANH Console
   const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
   const fbEmail = document.getElementById("dpgFallbackEmail");
+  document.getElementById("dpgCredsForm")?.classList.add("hidden");
   if (fbBox && fbEmail) {
     fbEmail.textContent = email;
     fbBox.classList.remove("hidden");
   }
 }
+
+document.getElementById("dpgFallbackBackBtn")?.addEventListener("click", () => {
+  savePendingDpgLink(null);
+  document.getElementById("dpgAnhLinkFallbackBox")?.classList.add("hidden");
+  document.getElementById("dpgCredsForm")?.classList.remove("hidden");
+  showBanner(authNoticeBanner, "");
+});
 
 document.getElementById("dpgFallbackGoogleBtn")?.addEventListener("click", async () => {
   showBanner(authErrorBanner, "");
