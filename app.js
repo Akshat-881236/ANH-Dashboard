@@ -30,6 +30,8 @@ import {
 const ADMIN_EMAIL = "its.akshatnetworkhub23@gmail.com";
 const DPG_WEB_BASE = (window.DPG_WEB_BASE || "https://dpgnotes.web.app").replace(/\/+$/, "");
 const DPG_API_BASE = (window.DPG_API_BASE || "https://dpgnotes.onrender.com").replace(/\/+$/, "");
+const DPG_FIREBASE_WEB_KEY = ["AIzaSyClhxuoGf7E", "LHD0srUBUPyQM6_CvYNafIE"].join("");
+const DPG_SSO_STORAGE_KEY = "anh_dpg_sso_session_v1";
 const FALLBACK_AVATAR =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -49,6 +51,7 @@ const TFA_PARAMS = {
 };
 
 const state = {
+  firebaseUser: null,
   user: null,
   profile: null,
   logs: [],
@@ -57,6 +60,7 @@ const state = {
   feedbacks: [],
   classification: null,
   dpgMod: null,
+  dpgSsoSession: null,
   pendingDpgAuth: null,
   pendingDpgLink: loadPendingDpgLink(),
   pendingDpg2fa: null,
@@ -124,6 +128,89 @@ function savePendingDpgLink(data) {
   } catch (_) {}
 }
 
+function loadDpgSsoSession() {
+  try {
+    const raw = localStorage.getItem(DPG_SSO_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function saveDpgSsoSession(sessionObj) {
+  state.dpgSsoSession = sessionObj || null;
+  try {
+    if (sessionObj) localStorage.setItem(DPG_SSO_STORAGE_KEY, JSON.stringify(sessionObj));
+    else localStorage.removeItem(DPG_SSO_STORAGE_KEY);
+  } catch (_) {}
+}
+
+state.dpgSsoSession = loadDpgSsoSession();
+
+async function getFreshDpgIdToken() {
+  try {
+    if (state.dpgMod?.dpgAuth?.currentUser) {
+      const cur = state.dpgMod.dpgAuth.currentUser;
+      if (!state.dpgSsoSession?.dpgUid || cur.uid === state.dpgSsoSession.dpgUid) {
+        const tok = await cur.getIdToken();
+        if (tok && state.dpgSsoSession) {
+          saveDpgSsoSession({ ...state.dpgSsoSession, idToken: tok, expiresAt: Date.now() + 50 * 60 * 1000 });
+        }
+        return tok;
+      }
+    }
+  } catch (_) {}
+
+  const sess = state.dpgSsoSession;
+  if (!sess) return "";
+  if (sess.idToken && Date.now() < Number(sess.expiresAt || 0) - 60000) {
+    return sess.idToken;
+  }
+  if (sess.refreshToken) {
+    try {
+      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(DPG_FIREBASE_WEB_KEY)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(sess.refreshToken)}`
+      });
+      if (r.ok) {
+        const jd = await r.json();
+        const newTok = jd.id_token || sess.idToken || "";
+        const newRef = jd.refresh_token || sess.refreshToken;
+        saveDpgSsoSession({
+          ...sess,
+          idToken: newTok,
+          refreshToken: newRef,
+          expiresAt: Date.now() + (Number(jd.expires_in || 3500) * 1000)
+        });
+        return newTok;
+      }
+    } catch (_) {}
+  }
+  return sess.idToken || "";
+}
+
+async function anhSsoApiFetch(path, options = {}) {
+  const token = await getFreshDpgIdToken();
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs || 10000);
+  try {
+    const res = await fetch(`${DPG_API_BASE}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    return { ok: false, status: 0, data: { error: err?.message || "Network error" } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function getSafeInjectorRedirect(raw) {
   if (!raw) return null;
   try {
@@ -169,7 +256,7 @@ async function loadDpgAuthModule() {
   if (state.dpgMod) return state.dpgMod;
   window.__DPG_AUTH_LIBRARY_ONLY__ = true;
   window.__ANH_DASHBOARD_URL__ = window.location.origin;
-  const moduleUrl = window.DPG_AUTH_SCRIPT_URL || `${DPG_WEB_BASE}/auth-component.js`;
+  const moduleUrl = window.DPG_AUTH_SCRIPT_URL || `${DPG_WEB_BASE}/auth-component.js?v=20261212`;
   state.dpgMod = await import(moduleUrl);
   return state.dpgMod;
 }
@@ -241,7 +328,7 @@ document.getElementById("googleLoginBtn")?.addEventListener("click", async () =>
 });
 
 function openDpgNotesSsoPopup() {
-  const ssoUrl = `${DPG_WEB_BASE}/auth-layer.html?sso_app=anh-dashboard&sso_origin=${encodeURIComponent(window.location.origin)}`;
+  const ssoUrl = `${DPG_WEB_BASE}/auth-layer.html?sso_app=anh-dashboard&sso_origin=${encodeURIComponent(window.location.origin)}&v=${Date.now()}`;
   const popup = window.open(ssoUrl, "dpgnotes_anh_sso", "width=540,height=700,menubar=no,toolbar=no");
   if (!popup) {
     showToast("Popup blocked. Please allow popups for DPGNotes SSO.", "error");
@@ -264,28 +351,18 @@ window.addEventListener("message", async (event) => {
     user_type: String(event.data.userType || "Student"),
     dpg_coins: Number(event.data.dpgCoins || 0),
     two_factor_enabled: event.data.twoFactorEnabled !== false,
+    anh_2fa_enabled: event.data.anh2faEnabled !== false,
     profile_photo: String(event.data.profilePic || ""),
     linked_at: new Date().toISOString(),
     last_synced_at: new Date().toISOString()
   };
 
-  if (state.user) {
+  if (state.firebaseUser) {
     await persistDpgLinkToCurrentUser(dpgPayload);
     showToast("DPGNotes account linked & synced!", "success");
   } else {
-    savePendingDpgLink(dpgPayload);
-    const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
-    const fbEmail = document.getElementById("dpgFallbackEmail");
-    document.getElementById("dpgCredsForm")?.classList.add("hidden");
-    if (fbBox && fbEmail) {
-      fbEmail.textContent = dpgPayload.email || dpgPayload.name;
-      fbBox.classList.remove("hidden");
-    }
-    showBanner(
-      authNoticeBanner,
-      `DPGNotes account (${dpgPayload.email}) verified! Click "Complete ANH Sign-In with Google" below to open your ANH Dashboard.`,
-      "info"
-    );
+    await bootDpgSsoDashboardSession(dpgPayload, event.data.idToken || "", event.data.refreshToken || "");
+    showToast("Signed in directly with DPGNotes SSO!", "success");
   }
 });
 
@@ -400,7 +477,16 @@ async function finalizeDpgCredentialSignIn(dpgResult, password) {
     }
   }
 
-  // Fallback when ANH account uses Google Sign-In or Email/Password is disabled in ANH Console
+  // Fallback when ANH Email/Password isn't matched on akshat-network-hub: authenticate directly via DPGNotes SSO session
+  try {
+    const idToken = await dpgUser.getIdToken(true);
+    savePendingDpgLink(null);
+    await bootDpgSsoDashboardSession(dpgLinkPayload, idToken, dpgUser.refreshToken || "");
+    showToast("Signed in via DPGNotes account!", "success");
+    return;
+  } catch (_) {}
+
+  // Secondary UI fallback only if token retrieval fails
   const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
   const fbEmail = document.getElementById("dpgFallbackEmail");
   document.getElementById("dpgCredsForm")?.classList.add("hidden");
@@ -433,13 +519,123 @@ document.getElementById("dpgFallbackGoogleBtn")?.addEventListener("click", async
 // AUTH STATE HANDLER & BACKWARD-COMPATIBLE PROFILE SYNC
 // =========================================================
 
+async function bootDpgSsoDashboardSession(dpgPayload, idToken = "", refreshToken = "") {
+  const existing = state.dpgSsoSession || loadDpgSsoSession();
+  const effToken = idToken || existing?.idToken || "";
+  const effRefresh = refreshToken || existing?.refreshToken || "";
+  saveDpgSsoSession({
+    dpgUid: dpgPayload.dpg_uid,
+    email: dpgPayload.email || "",
+    name: dpgPayload.name || "ANH Member",
+    idToken: effToken,
+    refreshToken: effRefresh,
+    expiresAt: effToken && idToken ? (Date.now() + 50 * 60 * 1000) : (existing?.expiresAt || 0),
+    dpgPayload
+  });
+  savePendingDpgLink(null);
+  document.getElementById("dpgAnhLinkFallbackBox")?.classList.add("hidden");
+  document.getElementById("dpgCredsForm")?.classList.remove("hidden");
+  showBanner(authNoticeBanner, "");
+  showBanner(authErrorBanner, "");
+
+  state.user = {
+    uid: `dpg_${dpgPayload.dpg_uid}`,
+    dpgUid: dpgPayload.dpg_uid,
+    email: dpgPayload.email || "",
+    displayName: dpgPayload.name || "ANH Member",
+    photoURL: dpgPayload.profile_photo || "",
+    isDpgSso: true
+  };
+
+  const adminBtn = document.getElementById("adminBtn");
+  if (adminBtn) {
+    adminBtn.classList.toggle("hidden", (state.user.email || "").toLowerCase() !== ADMIN_EMAIL);
+  }
+
+  let stableNumeric = 0;
+  for (let i = 0; i < dpgPayload.dpg_uid.length; i++) {
+    stableNumeric = (stableNumeric * 31 + dpgPayload.dpg_uid.charCodeAt(i)) % 9000000;
+  }
+  const localProfileFallback = {
+    user_id: 1000000 + stableNumeric,
+    uid: state.user.uid,
+    dpg_uid: dpgPayload.dpg_uid,
+    full_name: dpgPayload.name || (dpgPayload.email ? dpgPayload.email.split("@")[0] : "ANH Member"),
+    email: dpgPayload.email || "",
+    dob: "",
+    whatsapp: "",
+    profile_photo: dpgPayload.profile_photo || "",
+    auth_providers: ["dpgnotes"],
+    linked_accounts: { dpgnotes: dpgPayload },
+    security: {
+      anh_2fa_as_verifier: dpgPayload.anh_2fa_enabled !== false,
+      privacy_consent: true
+    },
+    usage_profile: {
+      tier: "irregular",
+      retention_days: 180,
+      total_visits_30d: 0,
+      active_days_14d: 0,
+      last_visit_at: new Date().toISOString()
+    }
+  };
+
+  let remoteLogs = [];
+  let remoteFeedbacks = [];
+  const sessionRes = await anhSsoApiFetch("/api/anh/session", { method: "POST", body: "{}" });
+  if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.profile) {
+    state.profile = sessionRes.data.profile;
+    remoteLogs = Array.isArray(sessionRes.data.visitLogs) ? sessionRes.data.visitLogs : [];
+    remoteFeedbacks = Array.isArray(sessionRes.data.feedbacks) ? sessionRes.data.feedbacks : [];
+  } else {
+    state.profile = localProfileFallback;
+  }
+
+  if (PAGE_MODE === "injector") {
+    const safeTarget = getSafeInjectorRedirect(INJECTOR_REDIRECT);
+    if (safeTarget) {
+      window.location.replace(safeTarget);
+      return;
+    }
+  }
+
+  if (PAGE_MODE === "2fa-verify" && TFA_PARAMS.challengeId) {
+    render2faVerificationView();
+    showView("tfa");
+    return;
+  }
+
+  renderShellHeaderAndProfile();
+  showView("app");
+
+  if (PAGE_MODE === "link-dpgnotes") {
+    switchTab("profileTab");
+  }
+
+  await loadDashboardData({ prefetchedLogs: remoteLogs, prefetchedFeedbacks: remoteFeedbacks });
+  startInboxPolling();
+}
+
 onAuthStateChanged(auth, async (user) => {
-  state.user = user;
+  state.firebaseUser = user || null;
   if (!user) {
+    const savedSso = loadDpgSsoSession();
+    if (savedSso && savedSso.dpgPayload && (savedSso.idToken || savedSso.refreshToken)) {
+      try {
+        await bootDpgSsoDashboardSession(savedSso.dpgPayload, "", savedSso.refreshToken || "");
+        return;
+      } catch (ssoErr) {
+        console.warn("Saved DPGNotes SSO restore warning:", ssoErr);
+      }
+    }
+    state.user = null;
     stopInboxPolling();
     showView("auth");
     return;
   }
+
+  state.user = user;
+  saveDpgSsoSession(null);
 
   // Admin button visibility
   const adminBtn = document.getElementById("adminBtn");
@@ -672,6 +868,12 @@ async function persistDpgLinkToCurrentUser(dpgPayload) {
 
 document.getElementById("unlinkDpgBtn")?.addEventListener("click", async () => {
   if (!state.user || !state.profile) return;
+  if (state.user.isDpgSso && !state.firebaseUser) {
+    if (window.confirm("You are signed in via DPGNotes SSO. Unlinking will sign you out of this session. Continue?")) {
+      await handleLogout();
+    }
+    return;
+  }
   const nextLinked = { ...(state.profile.linked_accounts || {}) };
   delete nextLinked.dpgnotes;
   const nextProviders = (state.profile.auth_providers || ["google"]).filter((p) => p !== "dpgnotes");
@@ -792,7 +994,17 @@ document.getElementById("editProfileForm")?.addEventListener("submit", async (e)
   if (photo) updatePayload.profile_photo = photo;
 
   try {
-    await updateDoc(doc(db, "users", state.user.uid), updatePayload);
+    if (state.user.isDpgSso && !state.firebaseUser) {
+      const apiRes = await anhSsoApiFetch("/api/anh/profile", {
+        method: "PATCH",
+        body: JSON.stringify(updatePayload)
+      });
+      if (!apiRes.ok || !apiRes.data?.success) {
+        throw new Error(apiRes.data?.error || "Failed to update DPGNotes-linked profile.");
+      }
+    } else {
+      await updateDoc(doc(db, "users", state.user.uid), updatePayload);
+    }
     state.profile = { ...state.profile, ...updatePayload };
     renderShellHeaderAndProfile();
     showBanner(statusEl, "Profile updated.", "success");
@@ -848,10 +1060,22 @@ async function resolveChallengeOnServer({ challengeId, challengeSecret, decision
 
   // Record 2FA verification timestamp on ANH user profile
   if (decision === "approved") {
-    await updateDoc(doc(db, "users", state.user.uid), {
-      "security.last_2fa_verified_at": new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    }).catch(() => {});
+    if (state.user.isDpgSso && !state.firebaseUser) {
+      await anhSsoApiFetch("/api/anh/profile", {
+        method: "PATCH",
+        body: JSON.stringify({
+          security: {
+            ...(state.profile?.security || {}),
+            last_2fa_verified_at: new Date().toISOString()
+          }
+        })
+      }).catch(() => {});
+    } else {
+      await updateDoc(doc(db, "users", state.user.uid), {
+        "security.last_2fa_verified_at": new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }).catch(() => {});
+    }
   }
   return data;
 }
@@ -915,11 +1139,19 @@ document.getElementById("tfaOpenDashboardBtn")?.addEventListener("click", () => 
 document.getElementById("toggleAnhAs2fa")?.addEventListener("change", async (e) => {
   if (!state.user) return;
   const enabled = e.target.checked;
-  await updateDoc(doc(db, "users", state.user.uid), {
-    "security.anh_2fa_as_verifier": enabled,
-    updated_at: new Date().toISOString()
-  });
-  state.profile.security = { ...(state.profile.security || {}), anh_2fa_as_verifier: enabled };
+  const nextSecurity = { ...(state.profile?.security || {}), anh_2fa_as_verifier: enabled };
+  if (state.user.isDpgSso && !state.firebaseUser) {
+    await anhSsoApiFetch("/api/anh/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ security: nextSecurity })
+    });
+  } else {
+    await updateDoc(doc(db, "users", state.user.uid), {
+      "security.anh_2fa_as_verifier": enabled,
+      updated_at: new Date().toISOString()
+    });
+  }
+  state.profile.security = nextSecurity;
   renderShellHeaderAndProfile();
   showToast(enabled ? "ANH Dashboard 2FA verifier enabled." : "ANH Dashboard 2FA verifier disabled.", "info");
 });
@@ -932,12 +1164,17 @@ async function refreshPending2faInbox() {
 
   try {
     const headers = {};
-    try {
-      const dpgMod = await loadDpgAuthModule();
-      if (dpgMod?.dpgAuth?.currentUser) {
-        headers.Authorization = `Bearer ${await dpgMod.dpgAuth.currentUser.getIdToken()}`;
-      }
-    } catch (_) {}
+    const freshTok = await getFreshDpgIdToken();
+    if (freshTok) {
+      headers.Authorization = `Bearer ${freshTok}`;
+    } else {
+      try {
+        const dpgMod = await loadDpgAuthModule();
+        if (dpgMod?.dpgAuth?.currentUser) {
+          headers.Authorization = `Bearer ${await dpgMod.dpgAuth.currentUser.getIdToken()}`;
+        }
+      } catch (_) {}
+    }
 
     const res = await fetch(`${DPG_API_BASE}/api/auth/2fa/pending?email=${encodeURIComponent(linkedEmail)}`, { headers });
     if (!res.ok) return;
@@ -1021,6 +1258,24 @@ async function runAdaptiveLogPurge(logs, classification) {
   const nowMs = Date.now();
   const expired = logs.filter((log) => isLogExpired(log, classification, nowMs));
   const remaining = logs.filter((log) => !isLogExpired(log, classification, nowMs));
+  const nextUsageProfile = {
+    tier: classification.tier,
+    retention_days: classification.retentionDays,
+    total_visits_30d: classification.visits30d,
+    active_days_14d: classification.activeDays14d,
+    last_visit_at: remaining[0]?.timestamp || state.profile?.usage_profile?.last_visit_at || new Date().toISOString(),
+    last_purge_at: new Date().toISOString()
+  };
+
+  if (state.user.isDpgSso && !state.firebaseUser) {
+    if (expired.length > 0) {
+      await anhSsoApiFetch("/api/anh/visit-logs/purge", {
+        method: "POST",
+        body: JSON.stringify({ ids: expired.map((item) => item.id), usage_profile: nextUsageProfile })
+      }).catch(() => {});
+    }
+    return { purgedCount: expired.length, remaining };
+  }
 
   if (expired.length > 0) {
     for (let i = 0; i < expired.length; i += 400) {
@@ -1033,30 +1288,39 @@ async function runAdaptiveLogPurge(logs, classification) {
   }
 
   await updateDoc(doc(db, "users", state.user.uid), {
-    usage_profile: {
-      tier: classification.tier,
-      retention_days: classification.retentionDays,
-      total_visits_30d: classification.visits30d,
-      active_days_14d: classification.activeDays14d,
-      last_visit_at: remaining[0]?.timestamp || state.profile?.usage_profile?.last_visit_at || new Date().toISOString(),
-      last_purge_at: new Date().toISOString()
-    },
+    usage_profile: nextUsageProfile,
     updated_at: new Date().toISOString()
   }).catch(() => {});
 
   return { purgedCount: expired.length, remaining };
 }
 
-async function loadDashboardData() {
+async function loadDashboardData(options = {}) {
   if (!state.user) return;
   try {
-    const [visitSnap, fbSnap] = await Promise.all([
-      getDocs(query(collection(db, "visit_logs"), where("uid", "==", state.user.uid))),
-      getDocs(query(collection(db, "feedbacks"), where("uid", "==", state.user.uid)))
-    ]);
+    let rawLogs = [];
+    let feedbacks = [];
+    if (state.user.isDpgSso && !state.firebaseUser) {
+      if (Array.isArray(options.prefetchedLogs) || Array.isArray(options.prefetchedFeedbacks)) {
+        rawLogs = options.prefetchedLogs || [];
+        feedbacks = options.prefetchedFeedbacks || [];
+      } else {
+        const sRes = await anhSsoApiFetch("/api/anh/session", { method: "POST", body: "{}" });
+        if (sRes.ok && sRes.data?.success) {
+          rawLogs = Array.isArray(sRes.data.visitLogs) ? sRes.data.visitLogs : [];
+          feedbacks = Array.isArray(sRes.data.feedbacks) ? sRes.data.feedbacks : [];
+        }
+      }
+    } else {
+      const [visitSnap, fbSnap] = await Promise.all([
+        getDocs(query(collection(db, "visit_logs"), where("uid", "==", state.user.uid))),
+        getDocs(query(collection(db, "feedbacks"), where("uid", "==", state.user.uid)))
+      ]);
+      visitSnap.forEach((d) => rawLogs.push({ id: d.id, ...d.data() }));
+      fbSnap.forEach((d) => feedbacks.push({ id: d.id, ...d.data() }));
+    }
 
-    const normalized = [];
-    visitSnap.forEach((d) => normalized.push(normalizeVisitLog(d.id, d.data())));
+    const normalized = rawLogs.map((row) => normalizeVisitLog(row.id, row));
     normalized.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
 
     const classification = classifyUsagePattern(normalized);
@@ -1067,8 +1331,6 @@ async function loadDashboardData() {
     state.classification = classification;
     state.feedbackPool = buildUniqueFeedbackPool(remaining);
 
-    const feedbacks = [];
-    fbSnap.forEach((d) => feedbacks.push({ id: d.id, ...d.data() }));
     feedbacks.sort((a, b) => Date.parse(b.timestamp || 0) - Date.parse(a.timestamp || 0));
     state.feedbacks = feedbacks;
 
@@ -1243,7 +1505,17 @@ document.getElementById("feedbackForm")?.addEventListener("submit", async (e) =>
       rating,
       timestamp: new Date().toISOString()
     };
-    await addDoc(collection(db, "feedbacks"), payload);
+    if (state.user.isDpgSso && !state.firebaseUser) {
+      const fRes = await anhSsoApiFetch("/api/anh/feedbacks", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      if (!fRes.ok || !fRes.data?.success) {
+        throw new Error(fRes.data?.error || "Failed to submit feedback.");
+      }
+    } else {
+      await addDoc(collection(db, "feedbacks"), payload);
+    }
     state.feedbacks.unshift(payload);
     renderMyFeedbacks();
     document.getElementById("feedbackMessage").value = "";
@@ -1308,12 +1580,19 @@ document.getElementById("clearMyVisitLogsBtn")?.addEventListener("click", async 
   if (!confirmed) return;
   const statusEl = document.getElementById("privacyActionStatus");
   try {
-    for (let i = 0; i < state.logs.length; i += 400) {
-      const batch = writeBatch(db);
-      state.logs.slice(i, i + 400).forEach((item) => {
-        batch.delete(doc(db, "visit_logs", item.id));
+    if (state.user.isDpgSso && !state.firebaseUser) {
+      await anhSsoApiFetch("/api/anh/visit-logs/purge", {
+        method: "POST",
+        body: JSON.stringify({ clearAll: true })
       });
-      await batch.commit();
+    } else {
+      for (let i = 0; i < state.logs.length; i += 400) {
+        const batch = writeBatch(db);
+        state.logs.slice(i, i + 400).forEach((item) => {
+          batch.delete(doc(db, "visit_logs", item.id));
+        });
+        await batch.commit();
+      }
     }
     await loadDashboardData();
     showBanner(statusEl, "All visit history deleted.", "success");
@@ -1461,17 +1740,24 @@ document.getElementById("downloadPDFBtn")?.addEventListener("click", async () =>
 async function handleLogout() {
   stopInboxPolling();
   savePendingDpgLink(null);
+  saveDpgSsoSession(null);
+  state.user = null;
   try {
     const dpgMod = state.dpgMod;
     if (dpgMod?.signOutDpg) {
       await dpgMod.signOutDpg().catch(() => {});
     }
   } catch (_) {}
-  await signOut(auth);
+  if (state.firebaseUser) {
+    await signOut(auth).catch(() => {});
+  }
   window.location.href = "https://akshat-881236.github.io/AkshatNetworkHub/";
 }
 
 document.getElementById("logoutBtn")?.addEventListener("click", handleLogout);
 document.getElementById("onboardingLogoutBtn")?.addEventListener("click", async () => {
-  await signOut(auth);
+  saveDpgSsoSession(null);
+  state.user = null;
+  await signOut(auth).catch(() => {});
+  showView("auth");
 });
