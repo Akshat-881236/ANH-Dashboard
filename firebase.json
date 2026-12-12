@@ -4,6 +4,7 @@
     "indexes": "firestore.indexes.json"
   },
   "hosting": {
+    "site": "anh-dashboard-881238",
     "public": ".",
     "headers": [
       {
