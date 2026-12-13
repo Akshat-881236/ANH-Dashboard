@@ -902,6 +902,31 @@ td a:hover {
 @media (max-width: 640px) {
   .app-header {
     padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .header-left {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .header-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .header-actions .badge {
+    white-space: nowrap;
+    font-size: 0.72rem;
+    padding: 4px 8px;
+  }
+
+  .header-actions .btn {
+    margin-left: auto;
   }
 
   .user-chip img {
@@ -930,25 +955,32 @@ td a:hover {
     border-radius: var(--radius-sm);
     margin-bottom: 12px;
     background: rgba(15, 23, 42, 0.72);
-    padding: 8px;
+    padding: 10px;
   }
   .responsive-table td {
     border: none;
-    padding: 6px 8px;
+    padding: 6px 4px;
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
-    text-align: right;
+    gap: 4px;
+    text-align: left;
+    word-break: break-word;
+  }
+  .responsive-table td .badge {
+    white-space: nowrap;
+    display: inline-flex;
+    width: auto;
+    border-radius: 999px;
   }
   .responsive-table td::before {
     content: attr(data-label);
     font-weight: 700;
-    font-size: 0.76rem;
+    font-size: 0.72rem;
     text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: var(--text-muted);
     text-align: left;
-    flex-shrink: 0;
   }
 
   .toast-container {
@@ -956,6 +988,31 @@ td a:hover {
     right: 12px;
     bottom: 12px;
     max-width: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .main-content {
+    padding: 14px 10px;
+  }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .hero-actions .btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .sidebar-nav-btn,
+  input,
+  select,
+  textarea {
+    min-height: 42px;
   }
 }
 

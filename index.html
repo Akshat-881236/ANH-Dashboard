@@ -424,6 +424,26 @@
               <div id="privacyActionStatus" class="status-banner hidden" role="status"></div>
             </div>
           </div>
+          <div class="card" style="margin-top:20px;">
+            <div class="card-header">
+              <h2 class="card-title">Password Manager</h2>
+            </div>
+            <p class="card-subtitle" style="margin-bottom:14px;">Set or update your ANH / DPGNotes password for credential sign-in.</p>
+            <form id="anhPasswordManagerForm" autocomplete="off">
+              <div class="grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="pmNewPassword">New Password (min 6 chars)</label>
+                  <input type="password" id="pmNewPassword" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pmConfirmPassword">Confirm Password</label>
+                  <input type="password" id="pmConfirmPassword" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
+                </div>
+              </div>
+              <button type="submit" id="pmSaveBtn" class="btn btn-primary btn-sm">Update Password</button>
+              <div id="pmStatusBanner" class="status-banner hidden" role="status"></div>
+            </form>
+          </div>
         </section>
 
         <!-- 4. VISIT HISTORY TAB -->
@@ -545,6 +565,23 @@
         <button type="button" id="downloadPDFBtn" class="btn btn-primary" style="flex:1;">Download PDF</button>
         <button type="button" id="saveImageBtn" class="btn btn-cyan" style="flex:1;">Save as Image</button>
         <button type="button" id="closeDiagnosticBtn" class="btn btn-danger" style="flex:1;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="anhCustomModalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="anhCustomModalTitle">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h2 id="anhCustomModalTitle" class="card-title">Notice</h2>
+        <button type="button" id="anhCustomModalClose" class="btn btn-secondary btn-sm" aria-label="Close">&times;</button>
+      </div>
+      <div id="anhCustomModalBody" class="modal-body" style="padding:14px 0;">
+        <p id="anhCustomModalMsg" style="color:var(--text-secondary); line-height:1.5;"></p>
+        <input type="text" id="anhCustomModalInput" class="hidden" style="margin-top:12px;" autocomplete="off" />
+      </div>
+      <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" id="anhCustomModalCancel" class="btn btn-secondary btn-sm hidden">Cancel</button>
+        <button type="button" id="anhCustomModalOk" class="btn btn-primary btn-sm">OK</button>
       </div>
     </div>
   </div>

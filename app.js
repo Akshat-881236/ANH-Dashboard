@@ -111,6 +111,87 @@ function showToast(msg, type = "info") {
   }, 4200);
 }
 
+const CustomModal = {
+  _open({ title = "Notice", message = "", mode = "alert", defaultValue = "" }) {
+    return new Promise((resolve) => {
+      const overlay = document.getElementById("anhCustomModalOverlay");
+      const titleEl = document.getElementById("anhCustomModalTitle");
+      const msgEl = document.getElementById("anhCustomModalMsg");
+      const inpEl = document.getElementById("anhCustomModalInput");
+      const okBtn = document.getElementById("anhCustomModalOk");
+      const cancelBtn = document.getElementById("anhCustomModalCancel");
+      const closeBtn = document.getElementById("anhCustomModalClose");
+      if (!overlay || !okBtn) return resolve(mode === "confirm" ? false : null);
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      inpEl.classList.toggle("hidden", mode !== "prompt");
+      inpEl.value = defaultValue || "";
+      cancelBtn.classList.toggle("hidden", mode === "alert");
+      overlay.classList.remove("hidden");
+
+      const cleanup = (val) => {
+        overlay.classList.add("hidden");
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        closeBtn.onclick = null;
+        resolve(val);
+      };
+      okBtn.onclick = () => cleanup(mode === "prompt" ? inpEl.value : true);
+      cancelBtn.onclick = () => cleanup(mode === "confirm" ? false : null);
+      closeBtn.onclick = () => cleanup(mode === "confirm" ? false : null);
+    });
+  },
+  alert(title, message) {
+    return this._open({ title, message, mode: "alert" });
+  },
+  confirm(title, message) {
+    return this._open({ title, message, mode: "confirm" });
+  },
+  prompt(title, message, defaultValue = "") {
+    return this._open({ title, message, mode: "prompt", defaultValue });
+  }
+};
+
+// Concurrent Multi-Layer Auth Security Validator (Bot, Console-Hijack & Integrity Checks)
+function runConcurrentAuthSecurityChecks(actionName = "auth") {
+  const checks = [
+    Promise.resolve().then(() => {
+      if (navigator.webdriver === true) {
+        return { ok: false, reason: "Automated browser environment detected." };
+      }
+      return { ok: true };
+    }),
+    Promise.resolve().then(() => {
+      try {
+        if (typeof console.log !== "function" || typeof window.fetch !== "function") {
+          return { ok: false, reason: "Runtime integrity check failed (console/fetch tampering)." };
+        }
+        return { ok: true };
+      } catch (_) {
+        return { ok: false, reason: "Security context verification failed." };
+      }
+    }),
+    Promise.resolve().then(() => {
+      const originOk = window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+      return originOk ? { ok: true } : { ok: false, reason: "Insecure transport protocol blocked." };
+    })
+  ];
+  return Promise.all(checks).then((results) => {
+    const failed = results.find((r) => !r.ok);
+    if (failed) {
+      throw new Error(`[Security Validator: ${actionName}] ${failed.reason}`);
+    }
+    return true;
+  });
+}
+
+setInterval(() => {
+  runConcurrentAuthSecurityChecks("periodic_heartbeat").catch((err) => {
+    console.warn(err.message);
+  });
+}, 30000);
+
 function loadPendingDpgLink() {
   try {
     const raw = sessionStorage.getItem("anh_pending_dpg_link");
@@ -583,6 +664,11 @@ async function bootDpgSsoDashboardSession(dpgPayload, idToken = "", refreshToken
   let remoteLogs = [];
   let remoteFeedbacks = [];
   const sessionRes = await anhSsoApiFetch("/api/anh/session", { method: "POST", body: "{}" });
+  if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.needsOnboarding) {
+    prefillOnboardingForm(state.user, dpgPayload);
+    showView("profile");
+    return;
+  }
   if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.profile) {
     state.profile = sessionRes.data.profile;
     remoteLogs = Array.isArray(sessionRes.data.visitLogs) ? sessionRes.data.visitLogs : [];
@@ -648,8 +734,22 @@ onAuthStateChanged(auth, async (user) => {
     const snap = await getDoc(userRef);
 
     if (!snap.exists()) {
-      // Auto-create minimal profile if coming directly from linked DPGNotes with full name?
-      // Show Profile Onboarding pre-filled with Google / DPGNotes data so user_id, dob, whatsapp are valid.
+      const cleanEmail = (user.email || "").toLowerCase();
+      if (cleanEmail) {
+        const dupSnap = await getDocs(query(collection(db, "users"), where("email", "==", cleanEmail))).catch(() => null);
+        if (dupSnap && !dupSnap.empty) {
+          const existingDoc = dupSnap.docs[0].data();
+          const mergedProviders = Array.from(new Set([...(existingDoc.auth_providers || []), "google"]));
+          const mergedProfile = { ...existingDoc, auth_providers: mergedProviders, updated_at: new Date().toISOString() };
+          await setDoc(userRef, mergedProfile, { merge: true });
+          state.profile = mergedProfile;
+          renderShellHeaderAndProfile();
+          showView("app");
+          await loadDashboardData();
+          startInboxPolling();
+          return;
+        }
+      }
       prefillOnboardingForm(user, state.pendingDpgLink);
       showView("profile");
       return;
@@ -756,6 +856,30 @@ document.getElementById("onboardingForm")?.addEventListener("submit", async (e) 
   const btn = document.getElementById("saveProfileBtn");
   btn.disabled = true;
   try {
+    if (state.user.isDpgSso && !state.firebaseUser) {
+      const obRes = await anhSsoApiFetch("/api/anh/onboarding", {
+        method: "POST",
+        body: JSON.stringify({ full_name: fullName, email, dob, whatsapp, profile_photo: profileURL })
+      });
+      if (!obRes.ok || !obRes.data?.success) {
+        throw new Error(obRes.data?.error || "Failed to save DPGNotes SSO profile.");
+      }
+      state.profile = obRes.data.profile;
+      savePendingDpgLink(null);
+      showBanner(statusEl, "Profile saved successfully!", "success");
+      if (PAGE_MODE === "injector") {
+        const safeTarget = getSafeInjectorRedirect(INJECTOR_REDIRECT);
+        if (safeTarget) {
+          window.location.replace(safeTarget);
+          return;
+        }
+      }
+      renderShellHeaderAndProfile();
+      showView("app");
+      await loadDashboardData();
+      startInboxPolling();
+      return;
+    }
     const generatedUserId = Math.floor(1000000 + Math.random() * 9000000);
     const providers = ["google"];
     const linkedAccounts = {};
@@ -869,7 +993,7 @@ async function persistDpgLinkToCurrentUser(dpgPayload) {
 document.getElementById("unlinkDpgBtn")?.addEventListener("click", async () => {
   if (!state.user || !state.profile) return;
   if (state.user.isDpgSso && !state.firebaseUser) {
-    if (window.confirm("You are signed in via DPGNotes SSO. Unlinking will sign you out of this session. Continue?")) {
+    if (await CustomModal.confirm("Unlink DPGNotes SSO", "You are signed in via DPGNotes SSO. Unlinking will sign you out of this session. Continue?")) {
       await handleLogout();
     }
     return;
@@ -1576,7 +1700,7 @@ document.getElementById("runAdaptivePurgeBtn")?.addEventListener("click", async 
 
 document.getElementById("clearMyVisitLogsBtn")?.addEventListener("click", async () => {
   if (!state.user || state.logs.length === 0) return;
-  const confirmed = window.confirm(`Permanently delete all ${state.logs.length} visit history logs from your account?`);
+  const confirmed = await CustomModal.confirm("Delete Visit History", `Permanently delete all ${state.logs.length} visit history logs from your account?`);
   if (!confirmed) return;
   const statusEl = document.getElementById("privacyActionStatus");
   try {
@@ -1753,6 +1877,38 @@ async function handleLogout() {
   }
   window.location.href = "https://akshat-881236.github.io/AkshatNetworkHub/";
 }
+
+document.getElementById("anhPasswordManagerForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const statusEl = document.getElementById("pmStatusBanner");
+  const newPass = document.getElementById("pmNewPassword")?.value || "";
+  const confirmPass = document.getElementById("pmConfirmPassword")?.value || "";
+  if (newPass.length < 6) {
+    showBanner(statusEl, "Password must be at least 6 characters.", "error");
+    return;
+  }
+  if (newPass !== confirmPass) {
+    showBanner(statusEl, "Passwords do not match.", "error");
+    return;
+  }
+  const btn = document.getElementById("pmSaveBtn");
+  btn.disabled = true;
+  try {
+    await runConcurrentAuthSecurityChecks("password_update");
+    if (state.firebaseUser) {
+      const { updatePassword } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js");
+      await updatePassword(state.firebaseUser, newPass);
+      showBanner(statusEl, "ANH account password updated successfully!", "success");
+    } else {
+      showBanner(statusEl, "For DPGNotes SSO accounts, use DPGNotes Contributor Settings or Forgot Password OTP to update your DPGNotes password.", "info");
+    }
+    document.getElementById("anhPasswordManagerForm").reset();
+  } catch (err) {
+    showBanner(statusEl, err.message || "Could not update password.", "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.getElementById("logoutBtn")?.addEventListener("click", handleLogout);
 document.getElementById("onboardingLogoutBtn")?.addEventListener("click", async () => {
