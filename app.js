@@ -1896,9 +1896,20 @@ document.getElementById("anhPasswordManagerForm")?.addEventListener("submit", as
   try {
     await runConcurrentAuthSecurityChecks("password_update");
     if (state.firebaseUser) {
-      const { updatePassword } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js");
-      await updatePassword(state.firebaseUser, newPass);
+      const { updatePassword, reauthenticateWithPopup } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js");
+      try {
+        await updatePassword(state.firebaseUser, newPass);
+      } catch (pwErr) {
+        if (pwErr && pwErr.code === "auth/requires-recent-login") {
+          showBanner(statusEl, "Re-verifying your Google session...", "info");
+          await reauthenticateWithPopup(state.firebaseUser, provider);
+          await updatePassword(state.firebaseUser, newPass);
+        } else {
+          throw pwErr;
+        }
+      }
       showBanner(statusEl, "ANH account password updated successfully!", "success");
+      showToast("Password updated!", "success");
     } else {
       showBanner(statusEl, "For DPGNotes SSO accounts, use DPGNotes Contributor Settings or Forgot Password OTP to update your DPGNotes password.", "info");
     }
