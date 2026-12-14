@@ -1895,6 +1895,8 @@ document.getElementById("anhPasswordManagerForm")?.addEventListener("submit", as
   btn.disabled = true;
   try {
     await runConcurrentAuthSecurityChecks("password_update");
+    let anhUpdated = false;
+    let dpgUpdated = false;
     if (state.firebaseUser) {
       const { updatePassword, reauthenticateWithPopup } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js");
       try {
@@ -1908,11 +1910,31 @@ document.getElementById("anhPasswordManagerForm")?.addEventListener("submit", as
           throw pwErr;
         }
       }
-      showBanner(statusEl, "ANH account password updated successfully!", "success");
-      showToast("Password updated!", "success");
-    } else {
-      showBanner(statusEl, "For DPGNotes SSO accounts, use DPGNotes Contributor Settings or Forgot Password OTP to update your DPGNotes password.", "info");
+      anhUpdated = true;
     }
+    const dpgLink = state.profile?.linked_accounts?.dpgnotes;
+    if ((dpgLink && dpgLink.linked && dpgLink.dpg_uid) || state.user?.isDpgSso) {
+      const dpgRes = await anhSsoApiFetch("/api/anh/update-password", {
+        method: "POST",
+        body: JSON.stringify({
+          newPassword: newPass,
+          dpgUid: dpgLink?.dpg_uid || state.user?.dpgUid || "",
+          anhEmail: state.user?.email || state.profile?.email || ""
+        })
+      });
+      if (!dpgRes.ok || !dpgRes.data?.success) {
+        throw new Error(dpgRes.data?.error || "ANH password updated, but failed to sync DPGNotes password.");
+      }
+      dpgUpdated = true;
+    }
+    if (anhUpdated && dpgUpdated) {
+      showBanner(statusEl, "Password updated on both ANH Dashboard and linked DPGNotes!", "success");
+    } else if (dpgUpdated) {
+      showBanner(statusEl, "DPGNotes password updated successfully!", "success");
+    } else if (anhUpdated) {
+      showBanner(statusEl, "ANH account password updated successfully!", "success");
+    }
+    showToast("Password updated!", "success");
     document.getElementById("anhPasswordManagerForm").reset();
   } catch (err) {
     showBanner(statusEl, err.message || "Could not update password.", "error");
