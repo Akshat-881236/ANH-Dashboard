@@ -81,14 +81,14 @@
         </button>
       </form>
 
-      <!-- Step 2: DPGNotes 2FA Verification (when enabled in DPGNotes Settings) -->
+      <!-- Step 2: DPGNotes 2FA Verification (6-digit OTP or 12-digit ANH Passkey) -->
       <form id="dpgCreds2faForm" class="hidden" autocomplete="one-time-code">
         <div class="status-banner info" style="margin-bottom:14px;">
-          Two-Factor Verification required for <strong id="anhDpg2faTarget"></strong>. Enter the 6-digit Email OTP sent by DPGNotes.
+          Two-Factor Verification required for <strong id="anhDpg2faTarget"></strong>. Enter the 6-digit Email OTP sent by DPGNotes or a 12-digit ANH Passkey.
         </div>
         <div class="form-group">
-          <label class="form-label" for="dpgCredOtpInput">6-Digit Verification Code</label>
-          <input type="text" id="dpgCredOtpInput" maxlength="6" placeholder="123456" style="text-align:center; font-size:1.35rem; letter-spacing:6px; font-family:monospace;" required />
+          <label class="form-label" for="dpgCredOtpInput">6-Digit Email OTP or 12-Digit ANH Passkey</label>
+          <input type="text" id="dpgCredOtpInput" maxlength="12" inputmode="numeric" placeholder="6-digit OTP or 12-digit Passkey" style="text-align:center; font-size:1.15rem; letter-spacing:3px; font-family:monospace;" required />
         </div>
         <div class="auth-methods-stack">
           <button type="submit" id="dpgCredOtpVerifyBtn" class="btn btn-primary btn-full">Verify &amp; Complete Sign In</button>
@@ -382,6 +382,18 @@
             </div>
           </div>
               <div id="pmStatusBannerRemoved" class="hidden"></div>
+
+          <div class="card" style="margin-top:20px;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ANH Login Passkeys (12-Digit Backup Keys)</h2>
+                <p class="card-subtitle">Generate 3 unique 12-digit single-use passkeys (valid 15 days, auto-purged on expiry) for ANH Dashboard login when Email OTP is unavailable.</p>
+              </div>
+              <button type="button" id="generatePasskeysBtn" class="btn btn-primary btn-sm">Generate 3 Passkeys</button>
+            </div>
+            <div id="generatedPasskeysBox" class="diag-box hidden" style="margin-bottom:12px;"></div>
+            <div id="activePasskeysList" class="card-subtitle">Loading active passkeys...</div>
+          </div>
         </section>
 
         <!-- 4. ACTIVITY TAB -->

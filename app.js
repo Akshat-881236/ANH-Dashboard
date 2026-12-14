@@ -460,16 +460,35 @@ document.getElementById("dpgCredsForm")?.addEventListener("submit", async (e) =>
 
   try {
     const dpgMod = await loadDpgAuthModule();
-    const res = await dpgMod.signInWithDpgCredentials(identifier, password, { appName: "ANH Dashboard" });
+    const res = await dpgMod.signInWithDpgCredentials(identifier, password, { appName: "ANH Dashboard", dispatch2fa: false });
     state.pendingDpgAuth = { ...res, password };
 
-    if (res.requires2fa) {
+    const lastTrustedRaw = localStorage.getItem(`anh_last_trusted_auth_${res.user.uid}`);
+    const lastTrustedMs = lastTrustedRaw ? Number(lastTrustedRaw) : 0;
+    const isLongInterval = !lastTrustedMs || (Date.now() - lastTrustedMs > 14 * 24 * 60 * 60 * 1000);
+    let isSuspicious = false;
+    try {
+      await runConcurrentAuthSecurityChecks("dpg_credential_login");
+    } catch (_) {
+      isSuspicious = true;
+    }
+
+    if (res.requires2fa && (isLongInterval || isSuspicious)) {
       document.getElementById("dpgCredsForm").classList.add("hidden");
       document.getElementById("dpgCreds2faForm").classList.remove("hidden");
       document.getElementById("anhDpg2faTarget").textContent = res.email;
+      if (res.emailOtpEnabled !== false) {
+        try {
+          await dpgMod.sendDpg2FAOtp(res.email, "ANH Dashboard", res.anh2faEnabled !== false);
+          showToast(`2FA Email OTP sent to ${res.email}`, "success");
+        } catch (otpErr) {
+          showBanner(authErrorBanner, (otpErr?.message || "Could not send Email OTP.") + " You can still enter a 12-digit ANH Passkey.", "error");
+        }
+      }
       return;
     }
 
+    localStorage.setItem(`anh_last_trusted_auth_${res.user.uid}`, String(Date.now()));
     await finalizeDpgCredentialSignIn(res, password);
   } catch (err) {
     const msg = state.dpgMod?.getFriendlyAuthError ? state.dpgMod.getFriendlyAuthError(err) : (err.message || "Sign-in failed.");
@@ -484,14 +503,35 @@ document.getElementById("dpgCreds2faForm")?.addEventListener("submit", async (e)
   e.preventDefault();
   if (!state.pendingDpgAuth) return;
   showBanner(authErrorBanner, "");
-  const code = document.getElementById("dpgCredOtpInput").value.trim();
+  const code = document.getElementById("dpgCredOtpInput").value.replace(/\s+/g, "");
   const btn = document.getElementById("dpgCredOtpVerifyBtn");
   btn.disabled = true;
   try {
-    const dpgMod = await loadDpgAuthModule();
-    await dpgMod.verifyDpg2FACode(state.pendingDpgAuth.email, code);
+    if (/^\d{12}$/.test(code)) {
+      const pkRes = await fetch(`${DPG_API_BASE}/api/anh/passkeys/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: state.pendingDpgAuth.email,
+          dpgUid: state.pendingDpgAuth.user?.uid || "",
+          passkey: code
+        })
+      });
+      const pkData = await pkRes.json().catch(() => ({}));
+      if (!pkRes.ok || !pkData.success) {
+        throw new Error(pkData.error || "Invalid or expired 12-digit ANH Passkey.");
+      }
+    } else if (/^\d{6}$/.test(code)) {
+      const dpgMod = await loadDpgAuthModule();
+      await dpgMod.verifyDpg2FACode(state.pendingDpgAuth.email, code);
+    } else {
+      throw new Error("Enter a valid 6-digit Email OTP or 12-digit ANH Passkey.");
+    }
     const pending = state.pendingDpgAuth;
     state.pendingDpgAuth = null;
+    if (pending.user?.uid) {
+      localStorage.setItem(`anh_last_trusted_auth_${pending.user.uid}`, String(Date.now()));
+    }
     document.getElementById("dpgCreds2faForm").classList.add("hidden");
     document.getElementById("dpgCredsForm").classList.remove("hidden");
     await finalizeDpgCredentialSignIn(pending, pending.password);
@@ -506,7 +546,7 @@ document.getElementById("dpgCredOtpResendBtn")?.addEventListener("click", async 
   if (!state.pendingDpgAuth) return;
   try {
     const dpgMod = await loadDpgAuthModule();
-    await dpgMod.sendDpg2FAOtp(state.pendingDpgAuth.email);
+    await dpgMod.sendDpg2FAOtp(state.pendingDpgAuth.email, "ANH Dashboard", state.pendingDpgAuth.anh2faEnabled !== false);
     showToast(`New code sent to ${state.pendingDpgAuth.email}`, "success");
   } catch (err) {
     showBanner(authErrorBanner, err.message || "Failed to resend OTP.", "error");
@@ -1360,9 +1400,57 @@ async function refreshPending2faInbox() {
 
 document.getElementById("refresh2faInboxBtn")?.addEventListener("click", refreshPending2faInbox);
 
+async function refreshAnhPasskeysList() {
+  const listEl = document.getElementById("activePasskeysList");
+  if (!listEl || !state.user) return;
+  try {
+    const res = await anhSsoApiFetch("/api/anh/passkeys", { method: "GET" });
+    if (!res.ok || !res.data?.success) {
+      listEl.textContent = "Sign in with DPGNotes SSO/Credentials to manage 12-digit ANH Passkeys.";
+      return;
+    }
+    const keys = Array.isArray(res.data.passkeys) ? res.data.passkeys : [];
+    if (keys.length === 0) {
+      listEl.textContent = "No active 12-digit passkeys. Click 'Generate 3 Passkeys' to create backup keys.";
+      return;
+    }
+    listEl.innerHTML = keys
+      .map((k) => `<div style="padding:4px 0;"><code>${escapeHtml(k.masked)}</code> &bull; Expires ${escapeHtml(new Date(k.expiresAt).toLocaleDateString())}</div>`)
+      .join("");
+  } catch (_) {
+    listEl.textContent = "Could not load passkeys.";
+  }
+}
+
+document.getElementById("generatePasskeysBtn")?.addEventListener("click", async () => {
+  const btn = document.getElementById("generatePasskeysBtn");
+  const box = document.getElementById("generatedPasskeysBox");
+  btn.disabled = true;
+  try {
+    const res = await anhSsoApiFetch("/api/anh/passkeys/generate", { method: "POST", body: "{}" });
+    if (!res.ok || !res.data?.success || !Array.isArray(res.data.keys)) {
+      throw new Error(res.data?.error || "Could not generate 12-digit passkeys. Ensure DPGNotes account is linked.");
+    }
+    if (box) {
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <p style="margin-bottom:8px;"><strong>Save these 3 single-use 12-digit ANH Passkeys safely</strong> (valid 15 days, auto-purged on expiry):</p>
+        ${res.data.keys.map((k) => `<div style="font-family:monospace; font-size:1.05rem; letter-spacing:2px; padding:4px 0; color:#38bdf8;">${escapeHtml(k)}</div>`).join("")}
+      `;
+    }
+    showToast("3 single-use 12-digit passkeys generated!", "success");
+    await refreshAnhPasskeysList();
+  } catch (err) {
+    await CustomModal.alert("Passkey Generation Failed", err.message || "Could not generate passkeys.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 function startInboxPolling() {
   stopInboxPolling();
   refreshPending2faInbox();
+  refreshAnhPasskeysList();
   state.inboxPollTimer = setInterval(refreshPending2faInbox, 15000);
 }
 
