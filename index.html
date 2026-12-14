@@ -216,36 +216,19 @@
       <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
       <nav id="sidebarNav" class="sidebar" aria-label="Dashboard navigation">
-        <button type="button" class="sidebar-nav-btn active" data-tab="dashboardTab">Dashboard</button>
-        <button type="button" class="sidebar-nav-btn" data-tab="profileTab">Profile &amp; Sync</button>
-        <button type="button" class="sidebar-nav-btn" data-tab="securityTab">Security &amp; 2FA</button>
-        <button type="button" class="sidebar-nav-btn" data-tab="visitTab">Visit History</button>
-        <button type="button" class="sidebar-nav-btn" data-tab="feedbackTab">Feedback Pool</button>
-        <button type="button" id="adminBtn" class="sidebar-nav-btn hidden">Admin Console</button>
+        <button type="button" class="sidebar-nav-btn active" data-tab="profileTab">Profile</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="settingsTab">Settings</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="securityTab">2FA Auth App</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="visitTab">Activity</button>
+        <button type="button" class="sidebar-nav-btn" data-tab="feedbackTab">Feedback</button>
+        <a href="https://akshat-881236.github.io/AkshatNetworkHub/" target="_blank" rel="noopener noreferrer" class="sidebar-nav-btn" style="text-decoration:none;">Home</a>
+        <button type="button" id="adminBtn" class="sidebar-nav-btn hidden">Admin Portal</button>
       </nav>
 
       <main id="mainContent" class="main-content" tabindex="-1">
-        <!-- 1. DASHBOARD OVERVIEW TAB -->
-        <section id="dashboardTab" class="tab-section active">
-          <div class="hero-card">
-            <div>
-              <h1>Welcome to Akshat Network Hub</h1>
-              <p>
-                Centralized Firebase-powered ecosystem unifying cross-site authentication,
-                DPGNotes &amp; AI URL Analyzer account sync, 2FA verification, adaptive visit
-                intelligence, diagnostics, and smart deduplicated feedback.
-              </p>
-              <div class="hero-actions">
-                <a href="https://akshat-881236.github.io/AkshatNetworkHub/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Official Hub</a>
-                <a href="https://dpgnotes.web.app/" target="_blank" rel="noopener noreferrer" class="btn btn-cyan btn-sm">DPGNotes</a>
-                <a href="https://ai-advance-url-analyzer.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">AI URL Analyzer</a>
-                <a href="https://github.com/Akshat-881236" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">GitHub</a>
-              </div>
-            </div>
-            <img src="https://akshat-145609.github.io/MyPortfolioSite/Akshat.png" alt="Akshat Prasad" class="hero-avatar" loading="lazy" />
-          </div>
-
-          <div class="stats-grid">
+        <!-- 1. PROFILE (VIEW PROFILE) TAB -->
+        <section id="profileTab" class="tab-section active">
+          <div class="stats-grid" style="margin-bottom:20px;">
             <div class="stat-card">
               <span class="stat-label">Total Visit Logs</span>
               <strong id="statTotalVisits" class="stat-value">0</strong>
@@ -264,94 +247,16 @@
             <div class="stat-card">
               <span class="stat-label">Multi-Project Sync</span>
               <strong id="statSyncStatus" class="stat-value" style="font-size:1.25rem;">Not Linked</strong>
-              <span id="statSyncHint" class="stat-hint">Link DPGNotes in Profile</span>
+              <span id="statSyncHint" class="stat-hint">Link DPGNotes below</span>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Ecosystem Projects</h2>
-            </div>
-            <div class="project-grid">
-              <a href="https://akshat-881236.github.io/AkshatNetworkHub/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>Akshat Network Hub</h3>
-                <p>Central portfolio ecosystem, analytics infrastructure, navigation intelligence, and dashboard services.</p>
-              </a>
-              <a href="https://dpgnotes.web.app/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>DPGNotes</h3>
-                <p>Modern educational platform for notes, tutorials, university exams, quizzes, and academic solutions.</p>
-              </a>
-              <a href="https://ai-advance-url-analyzer.vercel.app/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>AI URL Analyzer</h3>
-                <p>AI-powered website SEO audit, live snapshot inspection, and performance optimization suite.</p>
-              </a>
-              <a href="https://akshat-881236.github.io/Quizzone/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>Quizzone</h3>
-                <p>Educational quiz system with responsive learning and analytics support.</p>
-              </a>
-              <a href="https://akshat-881236.github.io/SearchEngine/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>ANH Search Engine</h3>
-                <p>Akshat Network Search Engine powered by Google Custom Search Engine.</p>
-              </a>
-              <a href="https://akshat-881236.github.io/DPGStudent-881238/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>DPG STM Blog</h3>
-                <p>Campus news, events, student achievements, and academic resources for DPG STM.</p>
-              </a>
-              <a href="https://akshat-881236.github.io/URL-Inspector-SEO-Analyst/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>URL Inspector &amp; SEO Analyst</h3>
-                <p>Comprehensive SEO analysis tool for website audits and optimization insights.</p>
-              </a>
-              <a href="https://akshat-881236.github.io/SitemapGeneratorXml/" target="_blank" rel="noopener noreferrer" class="project-card">
-                <h3>Sitemap Generator XML</h3>
-                <p>Create XML sitemaps for better search engine indexing and SEO performance.</p>
-              </a>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2 class="card-title">Documentation &amp; Social</h2>
-            </div>
-            <div class="link-grid">
-              <a href="https://akshat-881236.github.io/TrackerJS/terms.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Terms &amp; Conditions</a>
-              <a href="https://akshat-881236.github.io/TrackerJS/privacy.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Privacy Policy</a>
-              <a href="https://akshat-881236.github.io/TrackerJS/usage-manual.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Usage Manual</a>
-              <a href="https://www.linkedin.com/in/akshat-prasad-anh/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">LinkedIn</a>
-            </div>
-          </div>
-        </section>
-
-        <!-- 2. PROFILE & MULTI-PROJECT SYNC TAB -->
-        <section id="profileTab" class="tab-section">
           <div class="grid-2">
             <div class="card">
               <div class="card-header">
                 <h2 class="card-title">ANH Profile Information</h2>
               </div>
-              <div id="profileDetails" class="diag-box" style="margin-bottom:16px;"></div>
-
-              <form id="editProfileForm">
-                <div class="form-group">
-                  <label class="form-label" for="editFullName">Full Name</label>
-                  <input type="text" id="editFullName" required />
-                </div>
-                <div class="grid-2">
-                  <div class="form-group">
-                    <label class="form-label" for="editDob">Date of Birth</label>
-                    <input type="date" id="editDob" />
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="editWhatsapp">WhatsApp</label>
-                    <input type="tel" id="editWhatsapp" />
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="editPhotoUrl">Profile Photo URL</label>
-                  <input type="url" id="editPhotoUrl" />
-                </div>
-                <button type="submit" id="updateProfileBtn" class="btn btn-primary btn-full">Update Profile</button>
-                <div id="editProfileStatus" class="status-banner hidden" role="status"></div>
-              </form>
+              <div id="profileDetails" class="diag-box"></div>
             </div>
 
             <div class="card">
@@ -378,7 +283,59 @@
           </div>
         </section>
 
-        <!-- 3. SECURITY, 2FA VERIFICATION & PRIVACY TAB -->
+        <!-- 2. SETTINGS TAB (Edit Profile & Password Manager) -->
+        <section id="settingsTab" class="tab-section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Edit Profile</h2>
+              </div>
+              <form id="editProfileForm">
+                <div class="form-group">
+                  <label class="form-label" for="editFullName">Full Name</label>
+                  <input type="text" id="editFullName" required />
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="editDob">Date of Birth</label>
+                    <input type="date" id="editDob" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="editWhatsapp">WhatsApp</label>
+                    <input type="tel" id="editWhatsapp" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="editPhotoUrl">Profile Photo URL</label>
+                  <input type="url" id="editPhotoUrl" />
+                </div>
+                <button type="submit" id="updateProfileBtn" class="btn btn-primary btn-full">Update Profile</button>
+                <div id="editProfileStatus" class="status-banner hidden" role="status"></div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Password Manager</h2>
+              </div>
+              <p class="card-subtitle" style="margin-bottom:14px;">Set or update your ANH / DPGNotes password for credential sign-in.</p>
+              <form id="anhPasswordManagerForm" autocomplete="off">
+                <div class="form-group">
+                  <label class="form-label" for="pmNewPassword">New Password (min 6 chars)</label>
+                  <input type="password" id="pmNewPassword" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="pmConfirmPassword">Confirm Password</label>
+                  <input type="password" id="pmConfirmPassword" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
+                </div>
+                <button type="submit" id="pmSaveBtn" class="btn btn-primary btn-full">Update Password</button>
+                <div id="pmStatusBanner" class="status-banner hidden" role="status"></div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 2FA AUTH APP TAB -->
         <section id="securityTab" class="tab-section">
           <div class="grid-2">
             <div class="card">
@@ -424,29 +381,10 @@
               <div id="privacyActionStatus" class="status-banner hidden" role="status"></div>
             </div>
           </div>
-          <div class="card" style="margin-top:20px;">
-            <div class="card-header">
-              <h2 class="card-title">Password Manager</h2>
-            </div>
-            <p class="card-subtitle" style="margin-bottom:14px;">Set or update your ANH / DPGNotes password for credential sign-in.</p>
-            <form id="anhPasswordManagerForm" autocomplete="off">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label" for="pmNewPassword">New Password (min 6 chars)</label>
-                  <input type="password" id="pmNewPassword" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="pmConfirmPassword">Confirm Password</label>
-                  <input type="password" id="pmConfirmPassword" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
-                </div>
-              </div>
-              <button type="submit" id="pmSaveBtn" class="btn btn-primary btn-sm">Update Password</button>
-              <div id="pmStatusBanner" class="status-banner hidden" role="status"></div>
-            </form>
-          </div>
+              <div id="pmStatusBannerRemoved" class="hidden"></div>
         </section>
 
-        <!-- 4. VISIT HISTORY TAB -->
+        <!-- 4. ACTIVITY TAB -->
         <section id="visitTab" class="tab-section">
           <div class="card">
             <div class="card-header">
