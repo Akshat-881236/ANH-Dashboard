@@ -73,6 +73,50 @@ if (!window.__ANH_GLOBAL_LOADED__) {
     }
   }
 
+  function verifyAnhDashboardSessionViaBridge() {
+    return new Promise((resolve) => {
+      try {
+        const cachedRaw = sessionStorage.getItem("anh_verified_session_v1");
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && cached.authenticated && Date.now() - Number(cached.ts || 0) < 10 * 60 * 1000) {
+            resolve(cached);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      const iframe = document.createElement("iframe");
+      iframe.src = `${DASHBOARD_URL}/session-bridge.html`;
+      iframe.style.cssText = "position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none;";
+      iframe.setAttribute("aria-hidden", "true");
+
+      let done = false;
+      const finish = (result) => {
+        if (done) return;
+        done = true;
+        window.removeEventListener("message", onMsg);
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        if (result && result.authenticated) {
+          try {
+            sessionStorage.setItem("anh_verified_session_v1", JSON.stringify({ ...result, ts: Date.now() }));
+          } catch (_) {}
+        }
+        resolve(result || { authenticated: false });
+      };
+
+      const onMsg = (event) => {
+        if (event.origin !== DASHBOARD_URL) return;
+        if (!event.data || event.data.type !== "ANH_BRIDGE_SESSION") return;
+        finish(event.data);
+      };
+
+      window.addEventListener("message", onMsg);
+      setTimeout(() => finish({ authenticated: false }), 3000);
+      (document.body || document.documentElement).appendChild(iframe);
+    });
+  }
+
   onAuthStateChanged(auth, async (user) => {
     if (user) {
       currentUser = user;
@@ -80,10 +124,22 @@ if (!window.__ANH_GLOBAL_LOADED__) {
       if (existingOverlay) existingOverlay.remove();
       await initializeVisitSession();
     } else if (!window.__ANH_IS_DASHBOARD__) {
+      const bridgeResult = await verifyAnhDashboardSessionViaBridge();
+      if (bridgeResult && bridgeResult.authenticated) {
+        currentUser = {
+          uid: bridgeResult.uid,
+          email: bridgeResult.email || "",
+          displayName: bridgeResult.displayName || "ANH Member",
+          isBridgeSession: true
+        };
+        const existingOverlay = document.getElementById("anhAuthOverlay");
+        if (existingOverlay) existingOverlay.remove();
+        return;
+      }
       const dismissed = sessionStorage.getItem("anh_guest_dismissed") === "1";
       if (!dismissed) {
         setTimeout(() => {
-          if (!auth.currentUser && sessionStorage.getItem("anh_guest_dismissed") !== "1") {
+          if (!auth.currentUser && !currentUser && sessionStorage.getItem("anh_guest_dismissed") !== "1") {
             injectAuthCard();
           }
         }, AUTH_POPUP_DELAY_MS);

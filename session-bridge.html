@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ANH Session Bridge</title>
+</head>
+<body>
+  <script type="module">
+    import { auth } from "./firebase-init.js";
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+
+    function reply(payload) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "ANH_BRIDGE_SESSION", ...payload }, "*");
+      }
+    }
+
+    function readDpgSsoSession() {
+      try {
+        const raw = localStorage.getItem("anh_dpg_sso_session_v1");
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.dpgUid && (parsed.idToken || parsed.refreshToken)) {
+          return parsed;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    let settled = false;
+    onAuthStateChanged(auth, (user) => {
+      if (settled) return;
+      settled = true;
+      if (user) {
+        reply({
+          authenticated: true,
+          uid: user.uid,
+          email: user.email || "",
+          displayName: user.displayName || "",
+          provider: "firebase"
+        });
+        return;
+      }
+      const dpgSess = readDpgSsoSession();
+      if (dpgSess) {
+        reply({
+          authenticated: true,
+          uid: `dpg_${dpgSess.dpgUid}`,
+          email: dpgSess.email || "",
+          displayName: dpgSess.name || "",
+          provider: "dpgnotes_sso"
+        });
+        return;
+      }
+      reply({ authenticated: false });
+    });
+
+    setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const dpgSess = readDpgSsoSession();
+      if (dpgSess) {
+        reply({
+          authenticated: true,
+          uid: `dpg_${dpgSess.dpgUid}`,
+          email: dpgSess.email || "",
+          displayName: dpgSess.name || "",
+          provider: "dpgnotes_sso"
+        });
+      } else {
+        reply({ authenticated: false });
+      }
+    }, 2200);
+  </script>
+</body>
+</html>
