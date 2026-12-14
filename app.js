@@ -580,30 +580,17 @@ async function finalizeDpgCredentialSignIn(dpgResult, password) {
 
   savePendingDpgLink(dpgLinkPayload);
 
-  // Establish ANH Firebase Auth session for Firestore access
+  // Establish ANH Firebase Auth session if Email/Password already exists; never auto-create a duplicate Auth UID
   try {
     await signInWithEmailAndPassword(auth, email, password);
     return;
-  } catch (signInErr) {
-    if (signInErr.code === "auth/user-not-found" || signInErr.code === "auth/invalid-credential") {
-      try {
-        await createUserWithEmailAndPassword(auth, email, password);
-        return;
-      } catch (createErr) {
-        if (createErr.code !== "auth/email-already-in-use" && createErr.code !== "auth/operation-not-allowed") {
-          showBanner(authErrorBanner, createErr.message, "error");
-          return;
-        }
-      }
-    }
-  }
+  } catch (_) {}
 
-  // Fallback when ANH Email/Password isn't matched on akshat-network-hub: authenticate directly via DPGNotes SSO session
+  // Fall back to DPGNotes SSO session (which checks existing Google/ANH accounts before onboarding)
   try {
     const idToken = await dpgUser.getIdToken(true);
     savePendingDpgLink(null);
     await bootDpgSsoDashboardSession(dpgLinkPayload, idToken, dpgUser.refreshToken || "");
-    showToast("Signed in via DPGNotes account!", "success");
     return;
   } catch (_) {}
 
@@ -705,6 +692,33 @@ async function bootDpgSsoDashboardSession(dpgPayload, idToken = "", refreshToken
   let remoteFeedbacks = [];
   const sessionRes = await anhSsoApiFetch("/api/anh/session", { method: "POST", body: "{}" });
   if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.needsOnboarding) {
+    // Check if an ANH account already exists for this email (e.g. via Google) before triggering new-account onboarding
+    const emailToCheck = (dpgPayload.email || "").toLowerCase();
+    if (emailToCheck) {
+      try {
+        const { fetchSignInMethodsForEmail } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js");
+        const methods = await fetchSignInMethodsForEmail(auth, emailToCheck).catch(() => []);
+        if (Array.isArray(methods) && methods.length > 0) {
+          saveDpgSsoSession(null);
+          savePendingDpgLink(dpgPayload);
+          state.user = null;
+          const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
+          const fbEmail = document.getElementById("dpgFallbackEmail");
+          document.getElementById("dpgCredsForm")?.classList.add("hidden");
+          if (fbBox && fbEmail) {
+            fbEmail.textContent = emailToCheck;
+            fbBox.classList.remove("hidden");
+          }
+          showView("auth");
+          showBanner(
+            authNoticeBanner,
+            `An existing ANH account was found for ${emailToCheck}. Sign in with Google once below to link & access your existing account (no duplicate will be created).`,
+            "info"
+          );
+          return;
+        }
+      } catch (_) {}
+    }
     prefillOnboardingForm(state.user, dpgPayload);
     showView("profile");
     return;
