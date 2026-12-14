@@ -692,37 +692,29 @@ async function bootDpgSsoDashboardSession(dpgPayload, idToken = "", refreshToken
   let remoteFeedbacks = [];
   const sessionRes = await anhSsoApiFetch("/api/anh/session", { method: "POST", body: "{}" });
   if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.needsOnboarding) {
-    // Check Firestore email_index (works even with Firebase Email Enumeration Protection enabled)
+    // Check Firestore email_index: if account already exists (e.g. via Google), sign straight into dashboard without onboarding or Google prompt
     const emailToCheck = (dpgPayload.email || "").toLowerCase();
+    let existingIdx = null;
     if (emailToCheck) {
       try {
         const idxSnap = await getDoc(doc(db, "email_index", emailToCheck)).catch(() => null);
         if (idxSnap && idxSnap.exists()) {
-          saveDpgSsoSession(null);
-          savePendingDpgLink(dpgPayload);
-          state.user = null;
-          const fbBox = document.getElementById("dpgAnhLinkFallbackBox");
-          const fbEmail = document.getElementById("dpgFallbackEmail");
-          document.getElementById("dpgCredsForm")?.classList.add("hidden");
-          if (fbBox && fbEmail) {
-            fbEmail.textContent = emailToCheck;
-            fbBox.classList.remove("hidden");
-          }
-          showView("auth");
-          showBanner(
-            authNoticeBanner,
-            `An existing ANH account was found for ${emailToCheck}. Sign in with Google once below to link & access your existing account (no duplicate will be created).`,
-            "info"
-          );
-          return;
+          existingIdx = idxSnap.data();
         }
       } catch (_) {}
     }
-    prefillOnboardingForm(state.user, dpgPayload);
-    showView("profile");
-    return;
-  }
-  if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.profile) {
+    if (!existingIdx) {
+      prefillOnboardingForm(state.user, dpgPayload);
+      showView("profile");
+      return;
+    }
+    // Existing account found: enter dashboard directly without asking for Google Sign-In
+    state.profile = {
+      ...localProfileFallback,
+      uid: existingIdx.uid || localProfileFallback.uid,
+      auth_providers: Array.from(new Set([...(existingIdx.providers || ["google"]), "dpgnotes"]))
+    };
+  } else if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.profile) {
     state.profile = sessionRes.data.profile;
     remoteLogs = Array.isArray(sessionRes.data.visitLogs) ? sessionRes.data.visitLogs : [];
     remoteFeedbacks = Array.isArray(sessionRes.data.feedbacks) ? sessionRes.data.feedbacks : [];
