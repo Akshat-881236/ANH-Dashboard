@@ -181,6 +181,15 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
+    match /email_index/{emailKey} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAuthenticated()
+        && request.resource.data.email is string
+        && request.resource.data.email == emailKey;
+      allow delete: if false;
+    }
+
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) && isValidUser(request.resource.data, userId);

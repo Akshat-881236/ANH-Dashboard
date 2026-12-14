@@ -692,13 +692,12 @@ async function bootDpgSsoDashboardSession(dpgPayload, idToken = "", refreshToken
   let remoteFeedbacks = [];
   const sessionRes = await anhSsoApiFetch("/api/anh/session", { method: "POST", body: "{}" });
   if (sessionRes.ok && sessionRes.data?.success && sessionRes.data.needsOnboarding) {
-    // Check if an ANH account already exists for this email (e.g. via Google) before triggering new-account onboarding
+    // Check Firestore email_index (works even with Firebase Email Enumeration Protection enabled)
     const emailToCheck = (dpgPayload.email || "").toLowerCase();
     if (emailToCheck) {
       try {
-        const { fetchSignInMethodsForEmail } = await import("https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js");
-        const methods = await fetchSignInMethodsForEmail(auth, emailToCheck).catch(() => []);
-        if (Array.isArray(methods) && methods.length > 0) {
+        const idxSnap = await getDoc(doc(db, "email_index", emailToCheck)).catch(() => null);
+        if (idxSnap && idxSnap.exists()) {
           saveDpgSsoSession(null);
           savePendingDpgLink(dpgPayload);
           state.user = null;
@@ -829,6 +828,15 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     state.profile = profileData;
+    const activeEmail = (user.email || profileData.email || "").toLowerCase();
+    if (activeEmail) {
+      setDoc(doc(db, "email_index", activeEmail), {
+        email: activeEmail,
+        uid: user.uid,
+        providers: profileData.auth_providers || ["google"],
+        updated_at: new Date().toISOString()
+      }, { merge: true }).catch(() => {});
+    }
 
     if (state.pendingDpgLink) {
       await persistDpgLinkToCurrentUser(state.pendingDpgLink);
