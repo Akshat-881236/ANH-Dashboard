@@ -3,9 +3,31 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.13.0/f
 import { doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
 
 const DIGIINDIA_WEB_BASE = "https://digiindia-studentcollaboration.web.app";
-const DIGIINDIA_API_BASE = "https://digiindia-student-innovation-platform-2.onrender.com/api/v1";
+const DIGIINDIA_API_BASES = [
+  "https://digiindia-student-innovation-platform-2.onrender.com/api/v1",
+  "https://digiindia-student-platform.onrender.com/api/v1"
+];
 const DPG_PROJECT_ID = "dpgnotes";
 const DIGI_TOKEN_STORAGE_KEY = "anh_digiindia_token_v1";
+
+async function digiApiFetch(path, options = {}) {
+  let lastErr = null;
+  for (const base of DIGIINDIA_API_BASES) {
+    try {
+      const res = await fetch(`${base}${path}`, options);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      if (res.status === 404 || res.status >= 500) {
+        lastErr = new Error(data.detail || `Status ${res.status}`);
+        continue;
+      }
+      throw new Error(data.detail || `Request failed (${res.status})`);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("DigiIndia API unreachable.");
+}
 
 function norm(val) {
   return String(val || "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -168,7 +190,7 @@ async function linkDigiIndiaFromAnh() {
       dpgAutoPayload = await fetchPublicDpgUser(anhDpg.dpg_uid).catch(() => null);
     }
 
-    const apiRes = await fetch(`${DIGIINDIA_API_BASE}/students/ecosystem-links/anh`, {
+    const apiData = await digiApiFetch("/students/ecosystem-links/anh", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -182,8 +204,6 @@ async function linkDigiIndiaFromAnh() {
         dpgPayload: dpgAutoPayload
       })
     });
-    const apiData = await apiRes.json().catch(() => ({}));
-    if (!apiRes.ok) throw new Error(apiData.detail || "Failed to link on DigiIndia.");
 
     localStorage.setItem(DIGI_TOKEN_STORAGE_KEY, digi.token);
     const nextLinked = {
@@ -225,7 +245,7 @@ async function unlinkDigiIndiaFromAnh() {
   try {
     const digiToken = localStorage.getItem(DIGI_TOKEN_STORAGE_KEY) || "";
     if (digiToken) {
-      await fetch(`${DIGIINDIA_API_BASE}/students/ecosystem-links/anh`, {
+      await digiApiFetch("/students/ecosystem-links/anh", {
         method: "DELETE",
         headers: { "Authorization": `Bearer ${digiToken}` }
       }).catch(() => {});
