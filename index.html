@@ -279,6 +279,28 @@
                 </button>
               </div>
               <div id="linkAccountStatus" class="status-banner hidden" role="status"></div>
+
+              <div style="margin-top:18px; padding-top:16px; border-top:1px solid rgba(255,255,255,0.08);">
+                <div class="card-header" style="padding:0; margin-bottom:8px;">
+                  <h3 class="card-title" style="font-size:1rem;">DigiIndia Student Account Sync</h3>
+                  <span id="digiIndiaLinkBadge" class="badge badge-warning">Not Linked</span>
+                </div>
+                <p class="card-subtitle" style="margin-bottom:10px;">
+                  Connect your Verified DigiIndia Student account (matching email). If your ANH account is linked to a Student DPGNotes account, it will auto-connect DPGNotes too.
+                </p>
+                <div id="digiIndiaLinkedDetails" class="diag-box" style="margin-bottom:12px;">
+                  <p>No DigiIndia account linked yet.</p>
+                </div>
+                <div class="auth-methods-stack">
+                  <button type="button" id="linkDigiIndiaSsoBtn" class="btn btn-primary btn-full">
+                    Link / Sync via DigiIndia SSO
+                  </button>
+                  <button type="button" id="unlinkDigiIndiaBtn" class="btn btn-danger btn-sm hidden">
+                    Unlink DigiIndia Account
+                  </button>
+                </div>
+                <div id="linkDigiIndiaStatus" class="status-banner hidden" role="status"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -539,5 +561,6 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./digiindia-anh-sync.js"></script>
 </body>
 </html>
