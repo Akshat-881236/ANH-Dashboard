@@ -243,7 +243,13 @@ async function unlinkDigiIndiaFromAnh() {
   const user = auth.currentUser;
   if (!user) return;
   try {
-    const digiToken = localStorage.getItem(DIGI_TOKEN_STORAGE_KEY) || "";
+    let digiToken = localStorage.getItem(DIGI_TOKEN_STORAGE_KEY) || "";
+    if (!digiToken) {
+      try {
+        const digi = await openDigiIndiaSsoPopup();
+        digiToken = digi?.token || "";
+      } catch {}
+    }
     if (digiToken) {
       await digiApiFetch("/students/ecosystem-links/anh", {
         method: "DELETE",
